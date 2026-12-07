@@ -98,13 +98,27 @@ class mod_aivideoactivity_mod_form extends moodleform_mod {
         $mform->hideIf('watchseconds', 'watchmode', 'neq', 'seconds');
 
         // Show video above questions while student answers.
-        $mform->addElement('advcheckbox', 'showvideoduringquiz', get_string('showvideoduringquiz', 'mod_aivideoactivity'), '', [], [0, 1]);
+        $mform->addElement(
+            'advcheckbox',
+            'showvideoduringquiz',
+            get_string('showvideoduringquiz', 'mod_aivideoactivity'),
+            '',
+            [],
+            [0, 1]
+        );
         $mform->setDefault('showvideoduringquiz', 0);
         $mform->addHelpButton('showvideoduringquiz', 'showvideoduringquiz', 'mod_aivideoactivity');
         $mform->hideIf('showvideoduringquiz', 'mediatype', 'eq', 'audio');
 
         // Show clickable chapter timestamp links per question.
-        $mform->addElement('advcheckbox', 'showchapterstamps', get_string('showchapterstamps', 'mod_aivideoactivity'), '', [], [0, 1]);
+        $mform->addElement(
+            'advcheckbox',
+            'showchapterstamps',
+            get_string('showchapterstamps', 'mod_aivideoactivity'),
+            '',
+            [],
+            [0, 1]
+        );
         $mform->setDefault('showchapterstamps', 0);
         $mform->addHelpButton('showchapterstamps', 'showchapterstamps', 'mod_aivideoactivity');
         $mform->hideIf('showchapterstamps', 'mediatype', 'eq', 'audio');
@@ -120,7 +134,8 @@ class mod_aivideoactivity_mod_form extends moodleform_mod {
 
         // CC Email for notifications.
         $mform->addElement('text', 'ccemail', get_string('ccemail', 'mod_aivideoactivity'), ['size' => '64']);
-        $mform->setType('ccemail', PARAM_RAW); // pipeline-ignore: PARAM_RAW — free-form rich text/HTML, escaped or format_text()d on output
+        // Free-form rich text/HTML, escaped or format_text()d on output.
+        $mform->setType('ccemail', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
         $mform->addHelpButton('ccemail', 'ccemail', 'mod_aivideoactivity');
 
         // Grade settings header.
@@ -160,8 +175,11 @@ class mod_aivideoactivity_mod_form extends moodleform_mod {
         $mform = $this->_form;
         $suffix = method_exists($this, 'get_suffix') ? $this->get_suffix() : '';
 
-        $mform->addElement('checkbox', 'completionallcorrect' . $suffix, 
-            get_string('completionallcorrect', 'mod_aivideoactivity'));
+        $mform->addElement(
+            'checkbox',
+            'completionallcorrect' . $suffix,
+            get_string('completionallcorrect', 'mod_aivideoactivity')
+        );
         $mform->setDefault('completionallcorrect' . $suffix, 0);
         $mform->addHelpButton('completionallcorrect' . $suffix, 'completionallcorrect', 'mod_aivideoactivity');
 
@@ -223,7 +241,10 @@ class mod_aivideoactivity_mod_form extends moodleform_mod {
                     'mod_aivideoactivity',
                     'audiofile',
                     0,
-                    ['maxbytes' => 0, 'accepted_types' => ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.wma', '.opus', '.webm', '.aiff']]
+                    [
+                        'maxbytes' => 0,
+                        'accepted_types' => ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.wma', '.opus', '.webm', '.aiff'],
+                    ]
                 );
                 $defaultvalues['audiofile'] = $draftitemid;
             }

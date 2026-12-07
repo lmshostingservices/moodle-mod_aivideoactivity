@@ -657,7 +657,8 @@
  *   missing. (5) Regenerate-instructions route now passes non-MCQ questions through and adds
  *   responseMimeType for Gemini compatibility. version.php → 2026032700136.
  *
- * v1.0.35: INDUSTRY UNIFICATION — Industry SELECT uses same 29-industry list as Content Creator. New #va-scenario-sector SELECT auto-populates sub-sectors. Data collection updated from #va-scenario-subindustry. version.php → 2026032400135.
+ * v1.0.35: INDUSTRY UNIFICATION — Industry SELECT uses same 29-industry list as Content Creator. New #va-scenario-sector
+ *   SELECT auto-populates sub-sectors. Data collection updated from #va-scenario-subindustry. version.php → 2026032400135.
  *
  * v1.0.32: VERSION BUMP — Maintenance release.
  *
@@ -696,14 +697,16 @@
  *
  * v1.0.20: True/False result indicator — green tick for correct, red cross for incorrect answers
  *
- * v1.0.19: VERSION REBUILD — Full clean rebuild to guarantee Moodle DB recognises latest version. All 5 version locations updated and ZIP rebuilt from source.
+ * v1.0.19: VERSION REBUILD — Full clean rebuild to guarantee Moodle DB recognises latest version. All 5 version locations
+ *   updated and ZIP rebuilt from source.
  * v1.0.18: CRITICAL FIX: Format distribution overflow caused all questions to be generated as MCQ and wrong question count.
  * When count=3 with 9 formats, Math.max(1,...) forced every format to get ≥1 question (total=8),
  * the last format got count-8=-5 (negative), and the prompt contradictorily listed 8 types while
  * saying "generate 3 total" — AI defaulted to all MCQ. Fixed with floor-based proportional
  * allocation that allows 0 for low-weight formats. Also expanded question count range from 3-20 to 1-20.
  *
- * v1.0.17: SESSION LOCK FIX — Added \core\session\manager::write_close() after auth checks to prevent blocking concurrent requests during AI generation.
+ * v1.0.17: SESSION LOCK FIX — Added \core\session\manager::write_close() after auth checks to prevent blocking concurrent
+ *   requests during AI generation.
  * v1.0.16: Audio file support for listening activities
  * [NEW] Media type selector - teachers choose between YouTube video or audio file
  * [NEW] Audio file upload via Moodle filepicker (MP3, WAV, OGG, M4A, AAC, FLAC, WMA, OPUS, WebM, AIFF, up to 256MB)
@@ -720,21 +723,38 @@
  * [NEW] Fill in the Blank - complete passages using words from a word bank
  * [NEW] Format checkboxes for all 3 new types in the generation form
  * [NEW] Full dark mode support for all new activity types
- * Now supports 9 question formats: MCQ, Card Select, Matching, Ordering, Column Sort, Category Sort, Flashcards, True/False, Fill in the Blank
+ * Now supports 9 question formats: MCQ, Card Select, Matching, Ordering, Column Sort, Category Sort, Flashcards, True/False,
+     Fill in the Blank
  *
- * v1.0.14: Fix Moodle 4.x upgrade crash - replace removed MESSAGE_DEFAULT_LOGGEDIN/LOGGEDOFF constants with MESSAGE_PERMITTED in messages.php
+ * v1.0.14: Fix Moodle 4.x upgrade crash - replace removed MESSAGE_DEFAULT_LOGGEDIN/LOGGEDOFF constants with
+ *   MESSAGE_PERMITTED in messages.php
  *
  * v1.0.13: Deep learning question engine
- * [NEW] Overhauled AI system prompt from "assessment writer" to "learning architect" — questions now built around decision points, consequences, trade-offs, and competing approaches extracted from content
- * [NEW] Deep content analysis step extracts hidden consequences, common failures, edge cases, cause-effect chains, and underlying logic before generating questions
- * [NEW] Per-type quality guidance: MCQs must present dilemmas, matching must reveal non-obvious relationships, ordering must be counterintuitive, sorts must require judgement
+ * [NEW] Overhauled AI system prompt from "assessment writer" to "learning architect" — questions now built around decision points,
+     consequences,
+     trade-offs,
+     and competing approaches extracted from content
+ * [NEW] Deep content analysis step extracts hidden consequences, common failures, edge cases, cause-effect chains,
+     and underlying logic before generating questions
+ * [NEW] Per-type quality guidance: MCQs must present dilemmas, matching must reveal non-obvious relationships,
+     ordering must be counterintuitive, sorts must require judgement
  * [NEW] "Monday Morning Test" — every question must change what the learner does at work
- * [NEW] Explanation quality rules with banned patterns, required structure (principles, evidence, consequences, statistics), and BAD/GOOD examples
- * [FIX] Eliminated generic explanations like "This sorting exercise clarifies the impact of..." — explanations now teach underlying principles, cite evidence, and reveal real-world consequences
+ * [NEW] Explanation quality rules with banned patterns, required structure (
+     principles,
+     evidence,
+     consequences,
+     statistics
+ ), and BAD/GOOD examples
+ * [FIX] Eliminated generic explanations like "This sorting exercise clarifies the impact of..." — explanations now teach
+ *   underlying principles,
+     cite evidence,
+     and reveal real-world consequences
  *
  * v1.0.12: Scenario quality & mixed mode fix
- * [FIX] Industry inputs now generate authentic workplace scenarios with specific settings, roles, equipment, and terminology — not generic questions with industry name inserted
- * [FIX] Mixed mode now enforces strict half-application / half-scenario split — application questions no longer get forced into scenario format by Bloom level enforcement
+ * [FIX] Industry inputs now generate authentic workplace scenarios with specific settings, roles, equipment,
+     and terminology — not generic questions with industry name inserted
+ * [FIX] Mixed mode now enforces strict half-application / half-scenario split — application questions no longer get forced
+ *   into scenario format by Bloom level enforcement
  * [FIX] Application questions explicitly exclude scenario wrappers — focus on conceptual understanding, comparison, and analysis
  * [FIX] Cognitive Depth Rule no longer overrides question type selection at Bloom Level 3+
  *
@@ -815,7 +835,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_aivideoactivity';
 $plugin->version   = 2026120701;
-$plugin->requires = 2022041900; // Moodle 4.0
-$plugin->supported  = [400, 503];  // Moodle 4.0 to 5.3
+$plugin->requires = 2022041900; // Moodle 4.0.
+$plugin->supported  = [400, 503];  // Moodle 4.0 to 5.3.
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release   = '1.0.145';

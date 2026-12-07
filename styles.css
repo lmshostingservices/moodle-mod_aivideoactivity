@@ -47,10 +47,10 @@
     --va-border: hsl(220, 13%, 89%);
     --va-border-light: hsl(220, 13%, 93%);
 
-    --va-shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.03);
-    --va-shadow-md: 0 4px 12px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.03);
-    --va-shadow-lg: 0 12px 24px -4px rgba(0,0,0,0.1), 0 4px 8px -2px rgba(0,0,0,0.04);
-    --va-shadow-xl: 0 20px 40px -8px rgba(0,0,0,0.12), 0 8px 16px -4px rgba(0,0,0,0.06);
+    --va-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.03);
+    --va-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.03);
+    --va-shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.04);
+    --va-shadow-xl: 0 20px 40px -8px rgba(0, 0, 0, 0.12), 0 8px 16px -4px rgba(0, 0, 0, 0.06);
     --va-shadow-glow: 0 4px 16px rgba(102, 126, 234, 0.25), 0 2px 4px rgba(102, 126, 234, 0.1);
 
     --va-radius-sm: 6px;
@@ -363,7 +363,7 @@ body[data-bs-theme="dark"] .va-attempts-table td {
    CARDS - Premium Glass-like Surface
    ============================================================ */
 .va-card {
-    background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+    background: linear-gradient(135deg, #fff 0%, #f8faff 100%);
     border-radius: var(--va-radius-xl);
     padding: 24px;
     margin-bottom: 20px;
@@ -697,7 +697,8 @@ button.va-btn:disabled {
 button.va-btn-primary,
 a.va-btn-primary {
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
     box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
 }
 
@@ -708,9 +709,11 @@ a.va-btn-primary {
 button.va-btn-primary:hover,
 button.va-btn-primary:hover:not(:disabled),
 a.va-btn-primary:hover {
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
     transform: translateY(-2px);
     box-shadow: var(--va-shadow-glow);
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -728,7 +731,9 @@ a.va-btn-primary:active {
 button.va-btn-primary:focus,
 a.va-btn-primary:focus,
 a.va-btn-primary:visited {
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -737,6 +742,7 @@ a.va-btn-primary:visited {
 button.va-btn-secondary,
 a.va-btn-secondary {
     background: var(--va-bg-muted);
+    /* stylelint-disable-next-line declaration-no-important */
     color: var(--va-text) !important;
     border: 1px solid var(--va-border);
 }
@@ -750,7 +756,9 @@ button.va-btn-secondary:hover:not(:disabled),
 a.va-btn-secondary:hover {
     background: var(--va-bg-subtle);
     border-color: var(--va-primary);
+    /* stylelint-disable-next-line declaration-no-important */
     color: var(--va-text) !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
     box-shadow: var(--va-shadow-sm);
     transform: translateY(-1px);
@@ -767,7 +775,9 @@ button.va-btn-secondary:active,
 a.va-btn-secondary:focus,
 a.va-btn-secondary:active,
 a.va-btn-secondary:visited {
+    /* stylelint-disable-next-line declaration-no-important */
     color: var(--va-text) !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -775,7 +785,8 @@ a.va-btn-secondary:visited {
 .va-container .va-btn-warning,
 button.va-btn-warning {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
     box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
 }
 
@@ -785,9 +796,11 @@ button.va-btn-warning {
 .va-container .va-btn-warning:hover:not(:disabled),
 button.va-btn-warning:hover,
 button.va-btn-warning:hover:not(:disabled) {
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
     transform: translateY(-2px);
     box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35), 0 2px 4px rgba(245, 158, 11, 0.15);
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -797,7 +810,9 @@ button.va-btn-warning:hover:not(:disabled) {
 .va-container .va-btn-warning:active,
 button.va-btn-warning:focus,
 button.va-btn-warning:active {
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -806,6 +821,7 @@ button.va-btn-warning:active {
 button.va-btn-outline,
 a.va-btn-outline {
     background: transparent;
+    /* stylelint-disable-next-line declaration-no-important */
     color: #667eea !important;
     border: 1px solid #667eea;
 }
@@ -815,15 +831,20 @@ a.va-btn-outline {
 button.va-btn-outline:hover,
 a.va-btn-outline:hover {
     background: rgba(102, 126, 234, 0.06);
+    /* stylelint-disable-next-line declaration-no-important */
     color: #5a6fd6 !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
     box-shadow: 0 0 0 3px var(--va-glow-soft);
     transform: translateY(-1px);
 }
 
 .va-btn-lg {
+    /* stylelint-disable-next-line declaration-no-important */
     padding: 14px 28px !important;
+    /* stylelint-disable-next-line declaration-no-important */
     font-size: 16px !important;
+    /* stylelint-disable-next-line declaration-no-important */
     border-radius: var(--va-radius-lg) !important;
     display: inline-flex;
     align-items: center;
@@ -1368,7 +1389,7 @@ a.va-btn-outline:hover {
    ============================================================ */
 .va-ready-card {
     text-align: center;
-    background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+    background: linear-gradient(135deg, #fff 0%, #f8faff 100%);
     border: 1px solid var(--va-border-light);
     border-radius: var(--va-radius-xl);
     padding: 36px 28px;
@@ -1483,12 +1504,36 @@ a.va-btn-outline:hover {
     border: 1px solid var(--va-border-light);
 }
 
-.va-edit-type-mcq { background: rgba(99, 102, 241, 0.08); color: #6366f1; border-color: rgba(99, 102, 241, 0.2); }
-.va-edit-type-cardselect { background: rgba(16, 185, 129, 0.08); color: #10b981; border-color: rgba(16, 185, 129, 0.2); }
-.va-edit-type-matching { background: rgba(245, 158, 11, 0.08); color: #f59e0b; border-color: rgba(245, 158, 11, 0.2); }
-.va-edit-type-ordering { background: rgba(236, 72, 153, 0.08); color: #ec4899; border-color: rgba(236, 72, 153, 0.2); }
-.va-edit-type-columnsort { background: rgba(14, 165, 233, 0.08); color: #0ea5e9; border-color: rgba(14, 165, 233, 0.2); }
-.va-edit-type-categorysort { background: rgba(168, 85, 247, 0.08); color: #a855f7; border-color: rgba(168, 85, 247, 0.2); }
+.va-edit-type-mcq {
+    background: rgba(99, 102, 241, 0.08);
+    color: #6366f1;
+    border-color: rgba(99, 102, 241, 0.2);
+}
+.va-edit-type-cardselect {
+    background: rgba(16, 185, 129, 0.08);
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.2);
+}
+.va-edit-type-matching {
+    background: rgba(245, 158, 11, 0.08);
+    color: #f59e0b;
+    border-color: rgba(245, 158, 11, 0.2);
+}
+.va-edit-type-ordering {
+    background: rgba(236, 72, 153, 0.08);
+    color: #ec4899;
+    border-color: rgba(236, 72, 153, 0.2);
+}
+.va-edit-type-columnsort {
+    background: rgba(14, 165, 233, 0.08);
+    color: #0ea5e9;
+    border-color: rgba(14, 165, 233, 0.2);
+}
+.va-edit-type-categorysort {
+    background: rgba(168, 85, 247, 0.08);
+    color: #a855f7;
+    border-color: rgba(168, 85, 247, 0.2);
+}
 
 .va-edit-question-header-right {
     display: flex;
@@ -2247,7 +2292,7 @@ button.va-btn-delete-question:hover {
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-image: url([[pix:mod_aivideoactivity|selectarrow]]);
     background-repeat: no-repeat;
     background-position: right 12px center;
     padding-right: 32px;
@@ -2719,7 +2764,7 @@ button.va-add-source-btn:hover {
    START CARD - Premium Hero Card
    ============================================================ */
 .va-start-card {
-    background: linear-gradient(135deg, #ffffff 0%, #f0f4ff 50%, #f8faff 100%);
+    background: linear-gradient(135deg, #fff 0%, #f0f4ff 50%, #f8faff 100%);
     border-radius: var(--va-radius-xl);
     padding: 36px;
     margin-bottom: 24px;
@@ -2974,8 +3019,12 @@ button.va-add-source-btn:hover {
    SPINNER
    ============================================================ */
 @keyframes va-spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .va-spinner,
@@ -3008,7 +3057,9 @@ button.va-add-source-btn:hover {
 #page button.va-btn-primary:hover,
 #page button.va-btn-primary:focus,
 #page button.va-btn-primary:active {
-    color: #ffffff !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    color: #fff !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -3032,7 +3083,9 @@ button.va-add-source-btn:hover {
 #page button.va-btn-secondary:hover,
 #page button.va-btn-secondary:focus,
 #page button.va-btn-secondary:active {
+    /* stylelint-disable-next-line declaration-no-important */
     color: #374151 !important;
+    /* stylelint-disable-next-line declaration-no-important */
     text-decoration: none !important;
 }
 
@@ -3040,8 +3093,12 @@ button.va-add-source-btn:hover {
    ANIMATIONS - Premium Keyframes
    ============================================================ */
 @keyframes vaFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
 }
 
 @keyframes vaSlideUp {
@@ -3056,19 +3113,34 @@ button.va-add-source-btn:hover {
 }
 
 @keyframes vaPulse {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.015); }
-    100% { transform: scale(1); }
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.015);
+    }
+    100% {
+        transform: scale(1);
+    }
 }
 
 @keyframes vaGlow {
-    0%, 100% { box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2); }
-    50% { box-shadow: 0 0 0 5px rgba(102, 126, 234, 0.35); }
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+    }
+    50% {
+        box-shadow: 0 0 0 5px rgba(102, 126, 234, 0.35);
+    }
 }
 
 @keyframes vaShimmer {
-    0% { background-position: -200% center; }
-    100% { background-position: 200% center; }
+    0% {
+        background-position: -200% center;
+    }
+    100% {
+        background-position: 200% center;
+    }
 }
 
 @keyframes vaBounceIn {
@@ -3109,19 +3181,39 @@ button.va-add-source-btn:hover {
 }
 
 @keyframes vaShake {
-    0%, 100% { transform: translateX(0); }
-    10%, 50%, 90% { transform: translateX(-4px); }
-    30%, 70% { transform: translateX(4px); }
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    10%,
+    50%,
+    90% {
+        transform: translateX(-4px);
+    }
+    30%,
+    70% {
+        transform: translateX(4px);
+    }
 }
 
 @keyframes vaSuccessGlow {
-    0%, 100% { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
-    50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.3); }
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.3);
+    }
 }
 
 @keyframes vaDangerGlow {
-    0%, 100% { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15); }
-    50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.25); }
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+    }
+    50% {
+        box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.25);
+    }
 }
 
 .va-fade-in {
@@ -4192,7 +4284,7 @@ body[data-bs-theme="dark"] .va-select {
     background: var(--va-bg-muted);
     border-color: var(--va-border);
     color: var(--va-text);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-image: url([[pix:mod_aivideoactivity|selectarrow2]]);
 }
 
 .dark .va-select:focus,
@@ -5203,7 +5295,9 @@ body[data-bs-theme="dark"] .va-fib-word:hover {
     padding: 0 0 0 2px;
     opacity: 0.7;
 }
-.va-chip-remove:hover { opacity: 1; }
+.va-chip-remove:hover {
+    opacity: 1;
+}
 .va-help-inline {
     font-size: 11px;
     color: var(--va-text-secondary);
@@ -5212,24 +5306,38 @@ body[data-bs-theme="dark"] .va-fib-word:hover {
 
 /* ==================== ESTIMATED TIME BANNER ==================== */
 .va-eta-banner {
+    /* stylelint-disable-next-line declaration-no-important */
     display: flex !important;
+    /* stylelint-disable-next-line declaration-no-important */
     align-items: center !important;
+    /* stylelint-disable-next-line declaration-no-important */
     gap: 16px !important;
+    /* stylelint-disable-next-line declaration-no-important */
     padding: 16px 20px !important;
     border-radius: 12px;
-    background: linear-gradient(135deg, rgba(99,102,241,0.06) 0%, rgba(139,92,246,0.06) 100%);
-    border: 1px solid rgba(99,102,241,0.12);
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.06) 0%, rgba(139, 92, 246, 0.06) 100%);
+    border: 1px solid rgba(99, 102, 241, 0.12);
     margin-bottom: 20px;
     margin-top: 4px;
     animation: va-eta-fade 0.4s ease;
 }
+
 @keyframes va-eta-fade {
-    from { opacity: 0; transform: translateY(-8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 .va-eta-icon-wrap {
+    /* stylelint-disable-next-line declaration-no-important */
     display: flex !important;
+    /* stylelint-disable-next-line declaration-no-important */
     align-items: center !important;
+    /* stylelint-disable-next-line declaration-no-important */
     justify-content: center !important;
     width: 48px;
     height: 48px;
@@ -5237,15 +5345,18 @@ body[data-bs-theme="dark"] .va-fib-word:hover {
     background: linear-gradient(135deg, #6366f1, #8b5cf6);
     color: #fff;
     flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(99,102,241,0.25);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
 }
 .va-eta-icon-wrap svg {
     width: 24px;
     height: 24px;
 }
 .va-eta-body {
+    /* stylelint-disable-next-line declaration-no-important */
     display: flex !important;
+    /* stylelint-disable-next-line declaration-no-important */
     flex-direction: column !important;
+    /* stylelint-disable-next-line declaration-no-important */
     gap: 2px !important;
     flex: 1;
     min-width: 0;
@@ -5272,8 +5383,8 @@ body[data-bs-theme="dark"] .va-fib-word:hover {
 }
 body[data-bs-theme="dark"] .va-eta-banner,
 body.dark .va-eta-banner {
-    background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(139,92,246,0.1) 100%);
-    border-color: rgba(99,102,241,0.2);
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+    border-color: rgba(99, 102, 241, 0.2);
 }
 body[data-bs-theme="dark"] .va-eta-time,
 body.dark .va-eta-time {
@@ -5290,16 +5401,16 @@ body.dark .va-eta-time {
     font-size: 13px;
     font-weight: 500;
     color: #4f46e5;
-    background: rgba(79,70,229,0.08);
-    border: 1px solid rgba(79,70,229,0.25);
+    background: rgba(79, 70, 229, 0.08);
+    border: 1px solid rgba(79, 70, 229, 0.25);
     border-radius: 6px;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
     line-height: 1.4;
 }
 .va-chapter-stamp-btn:hover {
-    background: rgba(79,70,229,0.15);
-    border-color: rgba(79,70,229,0.4);
+    background: rgba(79, 70, 229, 0.15);
+    border-color: rgba(79, 70, 229, 0.4);
 }
 .va-chapter-stamp-btn svg {
     flex-shrink: 0;
@@ -5307,12 +5418,12 @@ body.dark .va-eta-time {
 body[data-bs-theme="dark"] .va-chapter-stamp-btn,
 body.dark .va-chapter-stamp-btn {
     color: #a5b4fc;
-    background: rgba(99,102,241,0.1);
-    border-color: rgba(99,102,241,0.3);
+    background: rgba(99, 102, 241, 0.1);
+    border-color: rgba(99, 102, 241, 0.3);
 }
 body[data-bs-theme="dark"] .va-chapter-stamp-btn:hover,
 body.dark .va-chapter-stamp-btn:hover {
-    background: rgba(99,102,241,0.2);
+    background: rgba(99, 102, 241, 0.2);
 }
 
 /* ===== Show Video During Quiz layout (v1.0.88) ===== */

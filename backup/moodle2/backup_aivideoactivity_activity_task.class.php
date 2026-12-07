@@ -30,14 +30,25 @@ require_once($CFG->dirroot . '/mod/aivideoactivity/backup/moodle2/backup_aivideo
  * Backup task that provides all the settings and steps to perform one complete backup of the activity.
  */
 class backup_aivideoactivity_activity_task extends backup_activity_task {
+    /**
+     * Define my settings.
+     */
     protected function define_my_settings() {
         // No particular settings for this activity.
     }
 
+    /**
+     * Define my steps.
+     */
     protected function define_my_steps() {
         $this->add_step(new backup_aivideoactivity_activity_structure_step('aivideoactivity_structure', 'aivideoactivity.xml'));
     }
 
+    /**
+     * Encode content links.
+     *
+     * @param mixed $content
+     */
     public static function encode_content_links($content) {
         global $CFG;
 

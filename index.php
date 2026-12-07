@@ -59,7 +59,7 @@ foreach ($aivideoactivities as $aivideoactivity) {
     $url = new moodle_url('/mod/aivideoactivity/view.php', ['id' => $aivideoactivity->coursemodule]);
     $link = html_writer::link($url, format_string($aivideoactivity->name));
     $description = format_text($aivideoactivity->intro, $aivideoactivity->introformat);
-    
+
     $table->data[] = [$link, $description];
 }
 

@@ -39,8 +39,13 @@ if ($id) {
     $cm = get_coursemodule_from_instance('aivideoactivity', $videoactivity->id, $course->id, false, MUST_EXIST);
     $id = $cm->id;
 } else {
-    throw new \moodle_exception('missingparam', '', '', 'id',
-        'To access the report, open the AI Video Activity from your course page first.');
+    throw new \moodle_exception(
+        'missingparam',
+        '',
+        '',
+        'id',
+        'To access the report, open the AI Video Activity from your course page first.'
+    );
 }
 
 require_login($course, false, $cm);
@@ -50,7 +55,9 @@ require_capability('mod/aivideoactivity:viewreports', $context);
 // If filtering by user, load user (ensure it exists).
 $user = null;
 if ($userid) {
-    $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0],
+    $user = $DB->get_record(
+        'user',
+        ['id' => $userid, 'deleted' => 0],
         'id,firstname,lastname,alternatename,firstnamephonetic,lastnamephonetic,middlename,email',
         MUST_EXIST
     );
@@ -117,10 +124,14 @@ foreach ($enrolled as $eu) {
     $picker[$eu->id] = $eu;
 }
 if (!empty($attemptuserids)) {
-    list($insql, $inparams) = $DB->get_in_or_equal(array_keys($attemptuserids), SQL_PARAMS_NAMED);
-    $extrausers = $DB->get_records_select('user', "id $insql AND deleted = 0",
-        $inparams, 'lastname, firstname, id',
-        'id, firstname, lastname, firstnamephonetic, lastnamephonetic, middlename, alternatename, email');
+    [$insql, $inparams] = $DB->get_in_or_equal(array_keys($attemptuserids), SQL_PARAMS_NAMED);
+    $extrausers = $DB->get_records_select(
+        'user',
+        "id $insql AND deleted = 0",
+        $inparams,
+        'lastname, firstname, id',
+        'id, firstname, lastname, firstnamephonetic, lastnamephonetic, middlename, alternatename, email'
+    );
     foreach ($extrausers as $xu) {
         if (!isset($picker[$xu->id])) {
             $picker[$xu->id] = $xu;
@@ -227,10 +238,13 @@ $basemax = isset($videoactivity->maxattempts) ? (int)$videoactivity->maxattempts
 // Load per-user overrides.
 $extrabyuser = [];
 if (!empty($attempts)) {
-    $userids = array_values(array_unique(array_map(function ($a) { return (int)$a->userid; }, $attempts)));
+    $userids = array_values(array_unique(array_map(function ($a) {
+        return (int)$a->userid;
+    }, $attempts)));
     if (!empty($userids)) {
-        list($insql, $inparams) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-        $ovrs = $DB->get_records_select('aivideoactivity_overrides',
+        [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $ovrs = $DB->get_records_select(
+            'aivideoactivity_overrides',
             'aivideoactivityid = :vid AND userid ' . $insql,
             ['vid' => $videoactivity->id] + $inparams,
             '',

@@ -22,8 +22,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Returns the information on whether the module supports a feature.
  *
@@ -65,7 +63,7 @@ function aivideoactivity_add_instance($data, ?object $mform = null) {
 
     $data->timecreated = time();
     $data->timemodified = time();
-    
+
     // Ensure optional fields have defaults.
     if (!isset($data->maxattempts)) {
         $data->maxattempts = 0;
@@ -114,7 +112,10 @@ function aivideoactivity_add_instance($data, ?object $mform = null) {
             'mod_aivideoactivity',
             'audiofile',
             0,
-            ['maxbytes' => 0, 'accepted_types' => ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.wma', '.opus', '.webm', '.aiff']]
+            [
+                'maxbytes' => 0,
+                'accepted_types' => ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.wma', '.opus', '.webm', '.aiff'],
+            ]
         );
     }
 
@@ -189,7 +190,10 @@ function aivideoactivity_update_instance($data, ?object $mform = null) {
             'mod_aivideoactivity',
             'audiofile',
             0,
-            ['maxbytes' => 0, 'accepted_types' => ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.wma', '.opus', '.webm', '.aiff']]
+            [
+                'maxbytes' => 0,
+                'accepted_types' => ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.wma', '.opus', '.webm', '.aiff'],
+            ]
         );
     }
 
@@ -277,8 +281,16 @@ function aivideoactivity_grade_item_update($videoactivity, $grades = null) {
         $grades = null;
     }
 
-    $result = grade_update('mod/aivideoactivity', $videoactivity->course, 'mod', 'aivideoactivity',
-        $videoactivity->id, 0, $grades, $params);
+    $result = grade_update(
+        'mod/aivideoactivity',
+        $videoactivity->course,
+        'mod',
+        'aivideoactivity',
+        $videoactivity->id,
+        0,
+        $grades,
+        $params
+    );
 
     return $result;
 }
@@ -293,8 +305,16 @@ function aivideoactivity_grade_item_delete($videoactivity) {
     global $CFG;
     require_once($CFG->libdir . '/gradelib.php');
 
-    return grade_update('mod/aivideoactivity', $videoactivity->course, 'mod', 'aivideoactivity',
-        $videoactivity->id, 0, null, ['deleted' => 1]);
+    return grade_update(
+        'mod/aivideoactivity',
+        $videoactivity->course,
+        'mod',
+        'aivideoactivity',
+        $videoactivity->id,
+        0,
+        null,
+        ['deleted' => 1]
+    );
 }
 
 /**
@@ -347,8 +367,15 @@ function aivideoactivity_update_grades($videoactivity, $userid = 0, $nullifnone 
     }
 
     if (!empty($grades)) {
-        grade_update('mod/aivideoactivity', $videoactivity->course, 'mod', 'aivideoactivity',
-            $videoactivity->id, 0, $grades);
+        grade_update(
+            'mod/aivideoactivity',
+            $videoactivity->course,
+            'mod',
+            'aivideoactivity',
+            $videoactivity->id,
+            0,
+            $grades
+        );
     }
 }
 
@@ -401,8 +428,13 @@ function mod_aivideoactivity_get_fontawesome_icon_map() {
 function aivideoactivity_get_coursemodule_info($coursemodule) {
     global $DB;
 
-    if (!$videoactivity = $DB->get_record('aivideoactivity', ['id' => $coursemodule->instance],
-            'id, name, intro, introformat, completionallcorrect')) {
+    if (
+        !$videoactivity = $DB->get_record(
+            'aivideoactivity',
+            ['id' => $coursemodule->instance],
+            'id, name, intro, introformat, completionallcorrect'
+        )
+    ) {
         return null;
     }
 
@@ -590,9 +622,9 @@ function aivideoactivity_send_attempts_notification($videoactivity, $course, $cm
     // Send to CC email addresses if configured.
     if (!empty($videoactivity->ccemail)) {
         require_once($CFG->dirroot . '/lib/moodlelib.php');
-        
+
         $emails = array_map('trim', explode(',', $videoactivity->ccemail));
-        
+
         foreach ($emails as $email) {
             if (validate_email($email)) {
                 $ccuser = new stdClass();

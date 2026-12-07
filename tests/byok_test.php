@@ -18,6 +18,8 @@ namespace mod_aivideoactivity;
 
 use mod_aivideoactivity\local\byok\engine;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(byok::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(engine::class)]
 /**
  * Tests for writing and narrating video activity questions on the site's own AI.
  *
@@ -31,8 +33,6 @@ use mod_aivideoactivity\local\byok\engine;
  * @covers     \mod_aivideoactivity\byok
  * @covers     \mod_aivideoactivity\local\byok\engine
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(byok::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(engine::class)]
 final class byok_test extends \advanced_testcase {
     /** @var string A transcript with timestamps, as teachers paste it. */
     private const TRANSCRIPT = "0:05\nWelcome to forklift safety training.\n0:30\nAlways check the brakes, horn and lights "

@@ -22,12 +22,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Define the complete aivideoactivity structure for backup.
  */
 class backup_aivideoactivity_activity_structure_step extends backup_activity_structure_step {
+    /**
+     * Define structure.
+     */
     protected function define_structure() {
         $userinfo = $this->get_setting_value('userinfo');
 

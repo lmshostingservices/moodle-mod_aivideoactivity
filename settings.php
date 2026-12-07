@@ -35,7 +35,8 @@ if ($hassiteconfig && isset($settings)) {
         $settings->add(new admin_setting_heading(
             'mod_aivideoactivity/centralconfig_notice',
             '',
-            '<div style="padding: 12px; background: #ecfdf5; border: 1px solid #10b981; border-radius: 8px; margin-bottom: 16px;">' .
+            '<div style="padding: 12px; background: #ecfdf5; border: 1px solid #10b981; border-radius: 8px;' .
+                ' margin-bottom: 16px;">' .
             '<strong style="color: #047857;">AI Grader Central Config is installed.</strong><br>' .
             'Site ID and API Key are managed centrally. ' .
             '<a href="' . $centralconfigurl->out() . '">Configure Central Settings</a>' .
@@ -45,7 +46,8 @@ if ($hassiteconfig && isset($settings)) {
         $settings->add(new admin_setting_heading(
             'mod_aivideoactivity/centralconfig_notice',
             '',
-            '<div style="padding: 12px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; margin-bottom: 16px;">' .
+            '<div style="padding: 12px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px;' .
+                ' margin-bottom: 16px;">' .
             '<strong style="color: #b45309;">Recommended: Install AI Grader Central Config</strong><br>' .
             'Configure Site ID and API Key once for all AI Grader plugins.' .
             '</div>'
@@ -63,7 +65,8 @@ if ($hassiteconfig && isset($settings)) {
     $settings->add(new admin_setting_configtext(
         'mod_aivideoactivity/siteid',
         get_string('siteid', 'mod_aivideoactivity'),
-        get_string('siteid_desc', 'mod_aivideoactivity') . ($centralconfiginstalled ? ' (Fallback - Central Config takes priority)' : ''),
+        get_string('siteid_desc', 'mod_aivideoactivity') . ($centralconfiginstalled ?
+            ' (Fallback - Central Config takes priority)' : ''),
         '',
         PARAM_TEXT
     ));
@@ -71,7 +74,8 @@ if ($hassiteconfig && isset($settings)) {
     $settings->add(new admin_setting_configpasswordunmask(
         'mod_aivideoactivity/apikey',
         get_string('apikey', 'mod_aivideoactivity'),
-        get_string('apikey_desc', 'mod_aivideoactivity') . ($centralconfiginstalled ? ' (Fallback - Central Config takes priority)' : ''),
+        get_string('apikey_desc', 'mod_aivideoactivity') . ($centralconfiginstalled ?
+            ' (Fallback - Central Config takes priority)' : ''),
         ''
     ));
 

@@ -22,12 +22,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Structure step to restore one aivideoactivity activity.
  */
 class restore_aivideoactivity_activity_structure_step extends restore_activity_structure_step {
+    /**
+     * Define structure.
+     */
     protected function define_structure() {
         $paths = [];
         $userinfo = $this->get_setting_value('userinfo');
@@ -43,6 +44,11 @@ class restore_aivideoactivity_activity_structure_step extends restore_activity_s
         return $this->prepare_activity_structure($paths);
     }
 
+    /**
+     * Process aivideoactivity.
+     *
+     * @param \stdClass $data
+     */
     protected function process_aivideoactivity($data) {
         global $DB;
 
@@ -87,6 +93,11 @@ class restore_aivideoactivity_activity_structure_step extends restore_activity_s
         $this->apply_activity_instance($newitemid);
     }
 
+    /**
+     * Process aivideoactivity question.
+     *
+     * @param \stdClass $data
+     */
     protected function process_aivideoactivity_question($data) {
         global $DB;
 
@@ -98,6 +109,11 @@ class restore_aivideoactivity_activity_structure_step extends restore_activity_s
         $this->set_mapping('aivideoactivity_question', $oldid, $newitemid);
     }
 
+    /**
+     * Process aivideoactivity attempt.
+     *
+     * @param \stdClass $data
+     */
     protected function process_aivideoactivity_attempt($data) {
         global $DB;
 
@@ -139,6 +155,11 @@ class restore_aivideoactivity_activity_structure_step extends restore_activity_s
         $this->set_mapping('aivideoactivity_attempt', $oldid, $newitemid);
     }
 
+    /**
+     * Process aivideoactivity override.
+     *
+     * @param \stdClass $data
+     */
     protected function process_aivideoactivity_override($data) {
         global $DB;
 
@@ -153,6 +174,9 @@ class restore_aivideoactivity_activity_structure_step extends restore_activity_s
         $this->set_mapping('aivideoactivity_override', $oldid, $newitemid);
     }
 
+    /**
+     * After execute.
+     */
     protected function after_execute() {
         $this->add_related_files('mod_aivideoactivity', 'intro', null);
         $this->add_related_files('mod_aivideoactivity', 'audiofile', null);

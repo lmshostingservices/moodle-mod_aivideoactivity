@@ -81,10 +81,14 @@ if ($action === 'bulkplusone' && confirm_sesskey()) {
     if ($selected) {
         $transaction = $DB->start_delegated_transaction();
         $now = time();
-        list($inSql, $params) = $DB->get_in_or_equal($selected, SQL_PARAMS_NAMED);
-        $existing = $DB->get_records_select('aivideoactivity_overrides',
-            'aivideoactivityid = :vid AND userid ' . $inSql,
-            ['vid' => $videoactivity->id] + $params, '', 'id, userid, extraattempts');
+        [$insqlvar, $params] = $DB->get_in_or_equal($selected, SQL_PARAMS_NAMED);
+        $existing = $DB->get_records_select(
+            'aivideoactivity_overrides',
+            'aivideoactivityid = :vid AND userid ' . $insqlvar,
+            ['vid' => $videoactivity->id] + $params,
+            '',
+            'id, userid, extraattempts'
+        );
         $map = [];
         foreach ($existing as $rec) {
             $map[$rec->userid] = $rec;
@@ -112,8 +116,13 @@ if ($action === 'bulkplusone' && confirm_sesskey()) {
 
 // Enrolled users who can attempt - include all name fields for fullname().
 $namefields = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.email';
-$users = get_enrolled_users($context, 'mod/aivideoactivity:view', 0,
-    $namefields, 'u.lastname, u.firstname');
+$users = get_enrolled_users(
+    $context,
+    'mod/aivideoactivity:view',
+    0,
+    $namefields,
+    'u.lastname, u.firstname'
+);
 
 $userids = array_map(function ($u) {
     return $u->id;
@@ -122,7 +131,7 @@ $userids = array_map(function ($u) {
 // Attempts used (completed) per user.
 $attemptsused = [];
 if ($userids) {
-    list($insql, $inparams) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+    [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
     $sql = "SELECT userid, COUNT(1) AS used
               FROM {aivideoactivity_attempts}
              WHERE aivideoactivityid = :vid AND userid $insql AND status = 1
@@ -133,10 +142,14 @@ if ($userids) {
 // Overrides per user.
 $overridesmap = [];
 if ($userids) {
-    list($insql, $inparams) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-    $ovrs = $DB->get_records_select('aivideoactivity_overrides',
+    [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+    $ovrs = $DB->get_records_select(
+        'aivideoactivity_overrides',
         'aivideoactivityid = :vid AND userid ' . $insql,
-        ['vid' => $videoactivity->id] + $inparams, '', 'userid, extraattempts');
+        ['vid' => $videoactivity->id] + $inparams,
+        '',
+        'userid, extraattempts'
+    );
     foreach ($ovrs as $o) {
         $overridesmap[$o->userid] = (int)$o->extraattempts;
     }
@@ -190,7 +203,7 @@ foreach ($users as $u) {
     $basecell = ($basemax === 0) ? get_string('unlimited', 'mod_aivideoactivity') : $basemax;
     $effcell = ($effective === 0) ? get_string('unlimited', 'mod_aivideoactivity') : $effective;
 
-    // "User attempts" column -> link to the report filtered by this user.
+    // Note: "User attempts" column -> link to the report filtered by this user.
     $reporturl = new moodle_url('/mod/aivideoactivity/report.php', [
         'id' => $cm->id,
         'userid' => $u->id,
@@ -218,8 +231,11 @@ foreach ($users as $u) {
 }
 
 echo html_writer::table($table);
-echo html_writer::tag('button', get_string('bulkgrantplusone', 'mod_aivideoactivity'),
-    ['type' => 'submit', 'class' => 'btn btn-primary']);
+echo html_writer::tag(
+    'button',
+    get_string('bulkgrantplusone', 'mod_aivideoactivity'),
+    ['type' => 'submit', 'class' => 'btn btn-primary']
+);
 echo html_writer::end_tag('form');
 
 echo $OUTPUT->footer();

@@ -28,7 +28,8 @@ require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 $action = required_param('action', PARAM_ALPHA);
-$sesskey = required_param('sesskey', PARAM_RAW); // pipeline-ignore: PARAM_RAW — opaque session key token, validated via confirm_sesskey()
+// Opaque session key token, validated via confirm_sesskey().
+$sesskey = required_param('sesskey', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
 
 // Validate session.
 if (!confirm_sesskey($sesskey)) {
@@ -38,7 +39,18 @@ if (!confirm_sesskey($sesskey)) {
 }
 
 // Actions that require cmid and capability check.
-$secured_actions = ['generate', 'status', 'getcredits', 'getindustries', 'regenerateaudio', 'regeneratewithsettings', 'regenerateinstructions', 'savevoicesettings', 'savevideosettings', 'ttssingle'];
+$securedactions = [
+    'generate',
+    'status',
+    'getcredits',
+    'getindustries',
+    'regenerateaudio',
+    'regeneratewithsettings',
+    'regenerateinstructions',
+    'savevoicesettings',
+    'savevideosettings',
+    'ttssingle',
+];
 
 // Get cmid for secured actions.
 $cmid = 0;
@@ -47,17 +59,20 @@ $course = null;
 $videoactivity = null;
 $context = null;
 
-if (in_array($action, $secured_actions)) {
+if (in_array($action, $securedactions)) {
     $cmid = required_param('cmid', PARAM_INT);
     $cm = get_coursemodule_from_id('aivideoactivity', $cmid, 0, false, MUST_EXIST);
     $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
     $videoactivity = $DB->get_record('aivideoactivity', ['id' => $cm->instance], '*', MUST_EXIST);
-    
+
     require_login($course, false, $cm);
     $context = context_module::instance($cm->id);
-    
+
     // Generate and regenerate actions require create capability.
-    if ($action === 'generate' || $action === 'regenerateaudio' || $action === 'regeneratewithsettings' || $action === 'regenerateinstructions' || $action === 'savevoicesettings' || $action === 'savevideosettings') {
+    if (
+        $action === 'generate' || $action === 'regenerateaudio' || $action === 'regeneratewithsettings'
+        || $action === 'regenerateinstructions' || $action === 'savevoicesettings' || $action === 'savevideosettings'
+    ) {
         require_capability('mod/aivideoactivity:create', $context);
     } else {
         require_capability('mod/aivideoactivity:view', $context);
@@ -75,13 +90,13 @@ if (empty($apibase)) {
 // Remove trailing slash if present.
 $apibase = rtrim($apibase, '/');
 
-// Explicitly include aiconfig lib.php if available
+// Explicitly include aiconfig lib.php if available.
 $aiconfiglib = $CFG->dirroot . '/local/aiconfig/lib.php';
 if (file_exists($aiconfiglib)) {
     require_once($aiconfiglib);
 }
 
-// Priority 1: Central Config (recommended for multi-plugin setups)
+// Priority 1: Central Config (recommended for multi-plugin setups).
 $siteid = '';
 $apikey = '';
 if (function_exists('local_aiconfig_get_siteid')) {
@@ -91,7 +106,7 @@ if (function_exists('local_aiconfig_get_apikey')) {
     $apikey = trim(local_aiconfig_get_apikey() ?? '');
 }
 
-// Priority 2: Plugin settings as fallback
+// Priority 2: Plugin settings as fallback.
 if (empty($siteid)) {
     $siteid = trim(get_config('mod_aivideoactivity', 'siteid') ?? '');
 }
@@ -115,8 +130,15 @@ function aivideoactivity_report_usage($context, $reply, $description, $ref = '')
     global $USER;
     if (method_exists('\\local_clientportal\\api', 'record_lmslabs_call')) {
         $contextid = $context ? (int)$context->id : (int)context_system::instance()->id;
-        \local_clientportal\api::record_lmslabs_call((int)$USER->id, $contextid, 'mod_aivideoactivity', $reply, 0,
-            $description, (string)$ref);
+        \local_clientportal\api::record_lmslabs_call(
+            (int)$USER->id,
+            $contextid,
+            'mod_aivideoactivity',
+            $reply,
+            0,
+            $description,
+            (string)$ref
+        );
     }
 }
 
@@ -130,21 +152,22 @@ switch ($action) {
         // Debug: Check if credentials are configured (including whitespace-only check).
         if (strlen($siteid) === 0 || strlen($apikey) === 0) {
             echo json_encode([
-                'ok' => false, 
-                'error' => 'Plugin not configured: Missing Site ID or API Key. Go to Site admin → Plugins → Activity modules → AI Video Activity.',
+                'ok' => false,
+                'error' => 'Plugin not configured: Missing Site ID or API Key. Go to Site admin → Plugins →' .
+                    ' Activity modules → AI Video Activity.',
                 'debug' => [
                     'hasSiteId' => strlen($siteid) > 0,
                     'hasApiKey' => strlen($apikey) > 0,
                     'apiBase' => $apibase,
                     'siteIdLength' => strlen($siteid),
-                    'apiKeyLength' => strlen($apikey)
-                ]
+                    'apiKeyLength' => strlen($apikey),
+                ],
             ]);
             break;
         }
 
         // Fetch credits from API (GET request with query parameters).
-        // Note: Must specify '&' as separator - some PHP configs default to '&amp;' which breaks URLs
+        // Note: Must specify '&' as separator - some PHP configs default to '&amp;' which breaks URLs.
         $url = $apibase . '/api/credits?' . http_build_query([
             'siteId' => $siteid,
             'apiKey' => $apikey,
@@ -158,9 +181,9 @@ switch ($action) {
 
         if ($curlerror) {
             echo json_encode([
-                'ok' => false, 
+                'ok' => false,
                 'error' => 'Connection failed: ' . $curlerror,
-                'debug' => ['httpCode' => $httpcode, 'curlError' => $curlerror]
+                'debug' => ['httpCode' => $httpcode, 'curlError' => $curlerror],
             ]);
             break;
         }
@@ -172,23 +195,23 @@ switch ($action) {
                     'ownAi' => \mod_aivideoactivity\byok::state()]);
             } else {
                 echo json_encode([
-                    'ok' => false, 
+                    'ok' => false,
                     'error' => 'Invalid API response format',
-                    'debug' => ['httpCode' => $httpcode, 'response' => substr($response, 0, 200)]
+                    'debug' => ['httpCode' => $httpcode, 'response' => substr($response, 0, 200)],
                 ]);
             }
         } else {
             $result = json_decode($response, true);
             echo json_encode([
-                'ok' => false, 
+                'ok' => false,
                 'error' => isset($result['error']) ? $result['error'] : 'API returned HTTP ' . $httpcode,
                 'debug' => [
-                    'httpCode' => $httpcode, 
+                    'httpCode' => $httpcode,
                     'response' => substr($response, 0, 200),
                     'requestUrl' => preg_replace('/apiKey=[^&]+/', 'apiKey=[REDACTED]', $url),
                     'siteIdSent' => $siteid,
-                    'apiKeyLengthSent' => strlen($apikey)
-                ]
+                    'apiKeyLengthSent' => strlen($apikey),
+                ],
             ]);
         }
         break;
@@ -211,36 +234,37 @@ switch ($action) {
 
     case 'generate':
         // Start video activity question generation from transcript.
-        $transcriptraw = required_param('transcript', PARAM_RAW); // pipeline-ignore: PARAM_RAW — free-form rich text/HTML, escaped or format_text()d on output
+        // Free-form rich text/HTML, escaped or format_text()d on output.
+        $transcriptraw = required_param('transcript', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
         $transcript = clean_param($transcriptraw, PARAM_TEXT);
-        
+
         // Validate transcript not empty.
         if (empty(trim($transcript))) {
             echo json_encode(['ok' => false, 'error' => 'Transcript is required']);
             break;
         }
-        
+
         // Validate minimum length.
         if (strlen(trim($transcript)) < 50) {
             echo json_encode(['ok' => false, 'error' => 'Transcript must be at least 50 characters']);
             break;
         }
-        
+
         // Limit transcript length to prevent abuse.
         if (strlen($transcript) > 50000) {
             echo json_encode(['ok' => false, 'error' => 'Transcript text too long (max 50,000 characters)']);
             break;
         }
-        
+
         $numquestions = optional_param('numQuestions', 5, PARAM_INT);
         $numquestions = max(1, min(20, $numquestions)); // Clamp between 1-20.
-        
+
         // Voice settings.
         $voiceoverenabled = optional_param('voiceoverEnabled', 0, PARAM_INT);
         $voicelanguage = optional_param('voiceLanguage', 'en-AU', PARAM_TEXT);
         $voicegender = optional_param('voiceGender', 'female', PARAM_ALPHA);
         $voiceid = optional_param('voiceId', 'Aoede', PARAM_ALPHA);
-        
+
         // Extra AI instructions (sanitized).
         $extrainstructions = clean_param(optional_param('extraInstructions', '', PARAM_TEXT), PARAM_TEXT);
         if (strlen($extrainstructions) > 2000) {
@@ -263,7 +287,17 @@ switch ($action) {
         $scenariojobroles = clean_param(optional_param('scenarioJobRoles', '', PARAM_TEXT), PARAM_TEXT);
 
         $selectedformatsraw = optional_param('selectedFormats', '', PARAM_TEXT);
-        $allowedformats = ['mcq', 'cardselect', 'matching', 'ordering', 'columnsort', 'categorysort', 'flashcards', 'truefalseswipe', 'fillinblank'];
+        $allowedformats = [
+            'mcq',
+            'cardselect',
+            'matching',
+            'ordering',
+            'columnsort',
+            'categorysort',
+            'flashcards',
+            'truefalseswipe',
+            'fillinblank',
+        ];
         $selectedformats = [];
         if (!empty($selectedformatsraw)) {
             $parsed = json_decode($selectedformatsraw, true);
@@ -347,7 +381,8 @@ switch ($action) {
 
     case 'status':
         // Check generation status.
-        $jobid = required_param('jobId', PARAM_RAW); // pipeline-ignore: PARAM_RAW — opaque job identifier token compared server-side
+        // Opaque job identifier token compared server-side.
+        $jobid = required_param('jobId', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
 
         // Bring your own AI: a generation (or its narration) running on the site's own AI.
         $ownstatus = \mod_aivideoactivity\byok::status((string)$jobid, $context);
@@ -380,7 +415,8 @@ switch ($action) {
     case 'savequestions':
         // Save generated questions to the database.
         $cmid = required_param('cmid', PARAM_INT);
-        $questions = required_param('questions', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON blob, immediately json_decode()d and validated
+        // JSON blob, immediately json_decode()d and validated.
+        $questions = required_param('questions', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
 
         $cm = get_coursemodule_from_id('aivideoactivity', $cmid, 0, false, MUST_EXIST);
         $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
@@ -398,7 +434,17 @@ switch ($action) {
         $DB->delete_records('aivideoactivity_questions', ['aivideoactivityid' => $cm->instance]);
 
         // Allowed question types.
-        $validtypes = ['mcq', 'cardselect', 'matching', 'ordering', 'columnsort', 'categorysort', 'flashcards', 'truefalseswipe', 'fillinblank'];
+        $validtypes = [
+            'mcq',
+            'cardselect',
+            'matching',
+            'ordering',
+            'columnsort',
+            'categorysort',
+            'flashcards',
+            'truefalseswipe',
+            'fillinblank',
+        ];
 
         // Insert new questions.
         $questionnumber = 1;
@@ -691,17 +737,18 @@ switch ($action) {
         $context = context_module::instance($cm->id);
         require_capability('mod/aivideoactivity:view', $context);
 
-        $questions = $DB->get_records('aivideoactivity_questions', 
-            ['aivideoactivityid' => $cm->instance], 
+        $questions = $DB->get_records(
+            'aivideoactivity_questions',
+            ['aivideoactivityid' => $cm->instance],
             'questionnumber ASC'
         );
 
         $result = [];
         foreach ($questions as $q) {
             // Parse audio data if available.
-            $audioData = null;
+            $audiodata = null;
             if (!empty($q->audiodata)) {
-                $audioData = json_decode($q->audiodata, true);
+                $audiodata = json_decode($q->audiodata, true);
             }
 
             // If questiondata exists, use the full JSON (supports all 6 question types).
@@ -710,8 +757,8 @@ switch ($action) {
                 if (is_array($qdata)) {
                     $qdata['id'] = (int)$q->id;
                     $qdata['questionnumber'] = (int)$q->questionnumber;
-                    if ($audioData) {
-                        $qdata['audioData'] = $audioData;
+                    if ($audiodata) {
+                        $qdata['audioData'] = $audiodata;
                     }
 
                     // FIX-VA-CARDSELECT-AUDIO-LENGTH-ALIGN (v1.0.127): server-side audio
@@ -731,27 +778,29 @@ switch ($action) {
                     // almost certainly the misaligned "Correct." narration from before the
                     // text-order fix. For correctly-ordered questions audioData[correctIndex]
                     // IS the longest clip, so the comparison returns false and no swap occurs.
-                    if (isset($qdata['type']) && $qdata['type'] === 'cardselect'
+                    if (
+                        isset($qdata['type']) && $qdata['type'] === 'cardselect'
                         && isset($qdata['correctIndex']) && (int)$qdata['correctIndex'] !== 0
                         && isset($qdata['explanations']) && is_array($qdata['explanations'])
                         && isset($qdata['audioData']) && is_array($qdata['audioData'])
                         && isset($qdata['cards']) && is_array($qdata['cards'])
-                        && count($qdata['audioData']) === count($qdata['cards'])) {
-
+                        && count($qdata['audioData']) === count($qdata['cards'])
+                    ) {
                         $cidx = (int)$qdata['correctIndex'];
-                        $corrExpl = isset($qdata['explanations'][$cidx]) ? (string)$qdata['explanations'][$cidx] : '';
+                        $correxpl = isset($qdata['explanations'][$cidx]) ? (string)$qdata['explanations'][$cidx] : '';
 
                         // Only act when text is already at the correct slot (Pass 1 would skip).
-                        if (stripos(trim($corrExpl), 'correct') === 0
+                        if (
+                            stripos(trim($correxpl), 'correct') === 0
                             && isset($qdata['audioData'][0]) && strlen((string)$qdata['audioData'][0]) > 0
                             && isset($qdata['audioData'][$cidx]) && strlen((string)$qdata['audioData'][$cidx]) > 0
-                            && strlen((string)$qdata['audioData'][0]) > strlen((string)$qdata['audioData'][$cidx]) * 1.1) {
-
-                            // audio[0] is 10%+ longer — almost certainly the misaligned
+                            && strlen((string)$qdata['audioData'][0]) > strlen((string)$qdata['audioData'][$cidx]) * 1.1
+                        ) {
+                            // Audio[0] is 10%+ longer — almost certainly the misaligned
                             // "Correct." clip. Swap it to audioData[correctIndex].
-                            $tmpAudio = $qdata['audioData'][0];
+                            $tmpaudio = $qdata['audioData'][0];
                             $qdata['audioData'][0] = $qdata['audioData'][$cidx];
-                            $qdata['audioData'][$cidx] = $tmpAudio;
+                            $qdata['audioData'][$cidx] = $tmpaudio;
                         }
                     }
 
@@ -769,7 +818,7 @@ switch ($action) {
                 'options' => [$q->answer1, $q->answer2, $q->answer3, $q->answer4],
                 'explanations' => [$q->feedback1, $q->feedback2, $q->feedback3, $q->feedback4],
                 'correctAnswer' => (int)$q->correctanswer,
-                'audioData' => $audioData,
+                'audioData' => $audiodata,
             ];
         }
 
@@ -833,7 +882,8 @@ switch ($action) {
 
     case 'regenerateaudio':
         // Regenerate voiceover audio for existing questions.
-        $questionsjson = required_param('questions', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON blob, immediately json_decode()d and validated
+        // JSON blob, immediately json_decode()d and validated.
+        $questionsjson = required_param('questions', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
         $voicelanguage = optional_param('voiceLanguage', 'en-AU', PARAM_TEXT);
         $voiceid = optional_param('voiceId', 'Aoede', PARAM_ALPHA);
 
@@ -862,53 +912,53 @@ switch ($action) {
         // BUG-REGEN-AUDIO-CURL: Replace raw curl_init() with Moodle \curl class so that the
         // site's proxy, SSL CA bundle, and redirect configuration are honoured. Also add a
         // 3-attempt retry loop for transient HTTP 429/503 or ok:false busy responses.
-        $ra_result   = null;
-        $ra_httpcode = 0;
-        $ra_error    = '';
-        for ($ra_attempt = 1; $ra_attempt <= 3; $ra_attempt++) {
-            $ra_ch = new \curl();
-            $ra_ch->setopt([
+        $raresult   = null;
+        $rahttpcode = 0;
+        $raerror    = '';
+        for ($raattempt = 1; $raattempt <= 3; $raattempt++) {
+            $rach = new \curl();
+            $rach->setopt([
                 'CURLOPT_TIMEOUT'    => 110,
                 'CURLOPT_HTTPHEADER' => ['Content-Type: application/json'],
             ]);
-            $ra_raw      = $ra_ch->post($url, $payload);
-            $ra_error    = $ra_ch->error;
-            $ra_info     = $ra_ch->get_info();
-            $ra_httpcode = (int)$ra_info['http_code'];
+            $raraw      = $rach->post($url, $payload);
+            $raerror    = $rach->error;
+            $rainfo     = $rach->get_info();
+            $rahttpcode = (int)$rainfo['http_code'];
 
-            if ($ra_error) {
+            if ($raerror) {
                 break; // Connection-level error — no benefit retrying.
             }
 
-            $ra_result    = json_decode($ra_raw, true);
-            if ($ra_httpcode === 200) {
-                aivideoactivity_report_usage($context, $ra_result, 'Voiceover regenerated');
+            $raresult    = json_decode($raraw, true);
+            if ($rahttpcode === 200) {
+                aivideoactivity_report_usage($context, $raresult, 'Voiceover regenerated');
             }
-            $ra_transient = ($ra_httpcode === 429 || $ra_httpcode === 503 ||
-                ($ra_httpcode === 200 && $ra_result !== null &&
-                 isset($ra_result['ok']) && $ra_result['ok'] === false &&
-                 isset($ra_result['error']) && stripos($ra_result['error'], 'busy') !== false));
+            $ratransient = ($rahttpcode === 429 || $rahttpcode === 503 ||
+                ($rahttpcode === 200 && $raresult !== null &&
+                 isset($raresult['ok']) && $raresult['ok'] === false &&
+                 isset($raresult['error']) && stripos($raresult['error'], 'busy') !== false));
 
-            if (!$ra_transient || $ra_attempt >= 3) {
+            if (!$ratransient || $raattempt >= 3) {
                 break;
             }
             sleep(5);
         }
 
-        if ($ra_error) {
-            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $ra_error]);
+        if ($raerror) {
+            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $raerror]);
             break;
         }
 
-        if ($ra_httpcode === 200) {
-            if ($ra_result === null) {
+        if ($rahttpcode === 200) {
+            if ($raresult === null) {
                 echo json_encode(['ok' => false, 'error' => 'Invalid API response']);
             } else {
-                echo json_encode($ra_result);
+                echo json_encode($raresult);
             }
         } else {
-            $ra_errmsg = isset($ra_result['error']) ? $ra_result['error'] : 'API request failed (HTTP ' . $ra_httpcode . ')';
-            echo json_encode(['ok' => false, 'error' => $ra_errmsg]);
+            $raerrmsg = isset($raresult['error']) ? $raresult['error'] : 'API request failed (HTTP ' . $rahttpcode . ')';
+            echo json_encode(['ok' => false, 'error' => $raerrmsg]);
         }
         break;
 
@@ -919,11 +969,11 @@ switch ($action) {
         // returns a single base64 OGG_OPUS clip. PROJECT RULE for this plugin:
         // NEVER fall back to browser Web Speech — every voiceover comes from
         // Google Chirp via this pipeline so quality is uniform across cards.
-        $tts_text = required_param('text', PARAM_TEXT);
-        $tts_voicelanguage = optional_param('voiceLanguage', 'en-AU', PARAM_TEXT);
-        $tts_voiceid = optional_param('voiceId', 'Aoede', PARAM_ALPHA);
+        $ttstext = required_param('text', PARAM_TEXT);
+        $ttsvoicelanguage = optional_param('voiceLanguage', 'en-AU', PARAM_TEXT);
+        $ttsvoiceid = optional_param('voiceId', 'Aoede', PARAM_ALPHA);
 
-        if (strlen(trim($tts_text)) === 0) {
+        if (strlen(trim($ttstext)) === 0) {
             echo json_encode(['ok' => false, 'error' => 'Text required']);
             break;
         }
@@ -931,48 +981,49 @@ switch ($action) {
         // Bring your own AI: the clip comes from the site's own voice.
         if (\mod_aivideoactivity\byok::uses('voice')) {
             echo json_encode(\mod_aivideoactivity\byok::tts_single(['siteId' => $siteid, 'apiKey' => $apikey,
-                'text' => $tts_text, 'voiceLanguage' => $tts_voicelanguage, 'voiceId' => $tts_voiceid]));
+                'text' => $ttstext, 'voiceLanguage' => $ttsvoicelanguage, 'voiceId' => $ttsvoiceid]));
             break;
         }
 
-        $tts_url = $apibase . '/api/videoactivity-tts-single';
-        $tts_payload = json_encode([
+        $ttsurl = $apibase . '/api/videoactivity-tts-single';
+        $ttspayload = json_encode([
             'siteId'        => $siteid,
             'apiKey'        => $apikey,
-            'text'          => $tts_text,
-            'voiceLanguage' => $tts_voicelanguage,
-            'voiceId'       => $tts_voiceid,
+            'text'          => $ttstext,
+            'voiceLanguage' => $ttsvoicelanguage,
+            'voiceId'       => $ttsvoiceid,
         ]);
 
-        $tts_ch = new \curl();
-        $tts_ch->setopt([
+        $ttsch = new \curl();
+        $ttsch->setopt([
             'CURLOPT_TIMEOUT'    => 30,
             'CURLOPT_HTTPHEADER' => ['Content-Type: application/json'],
         ]);
-        $tts_raw      = $tts_ch->post($tts_url, $tts_payload);
-        $tts_error    = $tts_ch->error;
-        $tts_info     = $tts_ch->get_info();
-        $tts_httpcode = (int)$tts_info['http_code'];
+        $ttsraw      = $ttsch->post($ttsurl, $ttspayload);
+        $ttserror    = $ttsch->error;
+        $ttsinfo     = $ttsch->get_info();
+        $ttshttpcode = (int)$ttsinfo['http_code'];
 
-        if ($tts_error) {
-            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $tts_error]);
+        if ($ttserror) {
+            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $ttserror]);
             break;
         }
 
-        $tts_result = json_decode($tts_raw, true);
-        if ($tts_httpcode === 200) {
-            aivideoactivity_report_usage($context, $tts_result, 'Voice clip');
+        $ttsresult = json_decode($ttsraw, true);
+        if ($ttshttpcode === 200) {
+            aivideoactivity_report_usage($context, $ttsresult, 'Voice clip');
         }
-        if ($tts_httpcode === 200 && $tts_result !== null) {
-            echo json_encode($tts_result);
+        if ($ttshttpcode === 200 && $ttsresult !== null) {
+            echo json_encode($ttsresult);
         } else {
-            $tts_errmsg = isset($tts_result['error']) ? $tts_result['error'] : 'TTS request failed (HTTP ' . $tts_httpcode . ')';
-            echo json_encode(['ok' => false, 'error' => $tts_errmsg]);
+            $ttserrmsg = isset($ttsresult['error']) ? $ttsresult['error'] : 'TTS request failed (HTTP ' . $ttshttpcode . ')';
+            echo json_encode(['ok' => false, 'error' => $ttserrmsg]);
         }
         break;
 
     case 'regeneratewithsettings':
-        $questionsjson = required_param('questions', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON blob, immediately json_decode()d and validated
+        // JSON blob, immediately json_decode()d and validated.
+        $questionsjson = required_param('questions', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
         $voicelanguage = optional_param('voiceLanguage', 'en-AU', PARAM_TEXT);
         $voiceoverenabled = optional_param('voiceoverEnabled', 0, PARAM_INT);
         $voicegender = optional_param('voiceGender', 'female', PARAM_ALPHA);
@@ -1012,13 +1063,13 @@ switch ($action) {
         // Additionally many Moodle servers enforce max_execution_time = 30-60s at the web server
         // level, which killed the PHP process mid-curl producing no JSON — JS got a blank response.
         // Fix:
-        //   1. set_time_limit(120): reset server execution limit for this request so PHP is not
-        //      killed before curl completes.
-        //   2. Remove the PHP retry loop — JS already retries up to 3× per question. PHP retrying
-        //      just multiplies latency and guarantees JS timeout.
-        //   3. CURLOPT_TIMEOUT => 75: strictly below the 90s JS AJAX timeout so PHP always
-        //      returns (success or failure) before JS abandons the request.
-        //   4. CURLOPT_CONNECTTIMEOUT => 10: fast-fail on DNS/TCP problems.
+        // 1. set_time_limit(120): reset server execution limit for this request so PHP is not
+        // killed before curl completes.
+        // 2. Remove the PHP retry loop — JS already retries up to 3× per question. PHP retrying
+        // just multiplies latency and guarantees JS timeout.
+        // 3. CURLOPT_TIMEOUT => 75: strictly below the 90s JS AJAX timeout so PHP always
+        // returns (success or failure) before JS abandons the request.
+        // 4. CURLOPT_CONNECTTIMEOUT => 10: fast-fail on DNS/TCP problems.
         // BUG-CURL-RESETOPT (v1.0.83): Moodle's \curl::post() calls resetopt() internally before
         // applying the post-specific options (CURLOPT_POST, CURLOPT_POSTFIELDS, CURLOPT_URL). Any
         // options set via setopt() BEFORE calling post() are silently discarded. This caused the
@@ -1027,42 +1078,44 @@ switch ($action) {
         // request. Fix: pass curl options as the 3rd argument to post() so they are applied via
         // request() AFTER the internal reset, not before it.
         set_time_limit(120);
-        $rws_ch  = new \curl();
-        $rws_raw = $rws_ch->post($url, $payload, [
+        $rwsch  = new \curl();
+        $rwsraw = $rwsch->post($url, $payload, [
             'CURLOPT_TIMEOUT'        => 75,
             'CURLOPT_CONNECTTIMEOUT' => 10,
             'CURLOPT_HTTPHEADER'     => ['Content-Type: application/json'],
         ]);
-        $rws_error    = $rws_ch->error;
-        $rws_info     = $rws_ch->get_info();
-        $rws_httpcode = (int)$rws_info['http_code'];
-        $rws_result   = json_decode($rws_raw, true);
-        if ($rws_httpcode === 200) {
-            aivideoactivity_report_usage($context, $rws_result, 'Questions regenerated');
+        $rwserror    = $rwsch->error;
+        $rwsinfo     = $rwsch->get_info();
+        $rwshttpcode = (int)$rwsinfo['http_code'];
+        $rwsresult   = json_decode($rwsraw, true);
+        if ($rwshttpcode === 200) {
+            aivideoactivity_report_usage($context, $rwsresult, 'Questions regenerated');
         }
 
-        if ($rws_error) {
-            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $rws_error]);
+        if ($rwserror) {
+            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $rwserror]);
             break;
         }
 
-        if ($rws_httpcode === 200) {
-            if ($rws_result === null) {
+        if ($rwshttpcode === 200) {
+            if ($rwsresult === null) {
                 echo json_encode(['ok' => false, 'error' => 'Invalid API response']);
-            } else if ($rwsownvoice && is_array($rws_result)) {
-                echo json_encode(\mod_aivideoactivity\byok::narrate_result($rws_result, $voicelanguage, $voiceid));
+            } else if ($rwsownvoice && is_array($rwsresult)) {
+                echo json_encode(\mod_aivideoactivity\byok::narrate_result($rwsresult, $voicelanguage, $voiceid));
             } else {
-                echo json_encode($rws_result);
+                echo json_encode($rwsresult);
             }
         } else {
-            $rws_errmsg = isset($rws_result['error']) ? $rws_result['error'] : 'API request failed (HTTP ' . $rws_httpcode . ')';
-            echo json_encode(['ok' => false, 'error' => $rws_errmsg]);
+            $rwserrmsg = isset($rwsresult['error']) ? $rwsresult['error'] : 'API request failed (HTTP ' . $rwshttpcode . ')';
+            echo json_encode(['ok' => false, 'error' => $rwserrmsg]);
         }
         break;
 
     case 'regenerateinstructions':
-        $questionsjson = required_param('questions', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON blob, immediately json_decode()d and validated
-        $extrainstructions = optional_param('extraInstructions', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW — free-form rich text/HTML, escaped or format_text()d on output
+        // JSON blob, immediately json_decode()d and validated.
+        $questionsjson = required_param('questions', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
+        // Free-form rich text/HTML, escaped or format_text()d on output.
+        $extrainstructions = optional_param('extraInstructions', '', PARAM_RAW); // Pipeline-ignore: PARAM_RAW see above.
         $voicelanguage = optional_param('voiceLanguage', 'en-AU', PARAM_TEXT);
         $voiceoverenabled = optional_param('voiceoverEnabled', 0, PARAM_INT);
         $voicegender = optional_param('voiceGender', 'female', PARAM_ALPHA);
@@ -1079,9 +1132,9 @@ switch ($action) {
         // the AI only saw the OLD questions (no transcript) and drifted into generic content
         // that no longer reflected what the video actually says. Trim defensively to the same
         // 200k-char ceiling the generate path uses so payloads stay under the curl limit.
-        $va_transcript = isset($videoactivity->transcripttext) ? (string)$videoactivity->transcripttext : '';
-        if (strlen($va_transcript) > 200000) {
-            $va_transcript = substr($va_transcript, 0, 200000);
+        $vatranscript = isset($videoactivity->transcripttext) ? (string)$videoactivity->transcripttext : '';
+        if (strlen($vatranscript) > 200000) {
+            $vatranscript = substr($vatranscript, 0, 200000);
         }
 
         $url = $apibase . '/api/videoactivity-regenerate-instructions';
@@ -1095,7 +1148,7 @@ switch ($action) {
             'voiceoverEnabled' => (bool)$voiceoverenabled,
             'voiceGender' => $voicegender,
             'voiceId' => $voiceid,
-            'transcript' => $va_transcript,
+            'transcript' => $vatranscript,
         ];
         // Bring your own AI: the rewrite runs on the site's own AI.
         if (\mod_aivideoactivity\byok::uses('text')) {
@@ -1120,36 +1173,36 @@ switch ($action) {
         // 180s AJAX timeout. Raised curl timeout to 160s (below JS) and set_time_limit to 200s
         // (above curl) so PHP does not get killed before the batch response arrives.
         set_time_limit(200);
-        $ri_ch  = new \curl();
-        $ri_raw = $ri_ch->post($url, $payload, [
+        $rich  = new \curl();
+        $riraw = $rich->post($url, $payload, [
             'CURLOPT_TIMEOUT'        => 160,
             'CURLOPT_CONNECTTIMEOUT' => 10,
             'CURLOPT_HTTPHEADER'     => ['Content-Type: application/json'],
         ]);
-        $ri_error    = $ri_ch->error;
-        $ri_info     = $ri_ch->get_info();
-        $ri_httpcode = (int)$ri_info['http_code'];
-        $ri_result   = json_decode($ri_raw, true);
-        if ($ri_httpcode === 200) {
-            aivideoactivity_report_usage($context, $ri_result, 'Questions regenerated');
+        $rierror    = $rich->error;
+        $riinfo     = $rich->get_info();
+        $rihttpcode = (int)$riinfo['http_code'];
+        $riresult   = json_decode($riraw, true);
+        if ($rihttpcode === 200) {
+            aivideoactivity_report_usage($context, $riresult, 'Questions regenerated');
         }
 
-        if ($ri_error) {
-            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $ri_error]);
+        if ($rierror) {
+            echo json_encode(['ok' => false, 'error' => 'Connection error: ' . $rierror]);
             break;
         }
 
-        if ($ri_httpcode === 200) {
-            if ($ri_result === null) {
+        if ($rihttpcode === 200) {
+            if ($riresult === null) {
                 echo json_encode(['ok' => false, 'error' => 'Invalid API response']);
-            } else if ($riownvoice && is_array($ri_result)) {
-                echo json_encode(\mod_aivideoactivity\byok::narrate_result($ri_result, $voicelanguage, $voiceid));
+            } else if ($riownvoice && is_array($riresult)) {
+                echo json_encode(\mod_aivideoactivity\byok::narrate_result($riresult, $voicelanguage, $voiceid));
             } else {
-                echo json_encode($ri_result);
+                echo json_encode($riresult);
             }
         } else {
-            $ri_errmsg = isset($ri_result['error']) ? $ri_result['error'] : 'API request failed (HTTP ' . $ri_httpcode . ')';
-            echo json_encode(['ok' => false, 'error' => $ri_errmsg]);
+            $rierrmsg = isset($riresult['error']) ? $riresult['error'] : 'API request failed (HTTP ' . $rihttpcode . ')';
+            echo json_encode(['ok' => false, 'error' => $rierrmsg]);
         }
         break;
 
@@ -1215,27 +1268,27 @@ switch ($action) {
             echo json_encode(['ok' => false, 'error' => get_string('bulkregen_admin_only', 'mod_aivideoactivity')]);
             break;
         }
-        $bc_total = 0;
-        $bc_legacy = 0;
-        $bc_records = $DB->get_recordset_select(
+        $bctotal = 0;
+        $bclegacy = 0;
+        $bcrecords = $DB->get_recordset_select(
             'aivideoactivity_questions',
             "questiontype = :qtype",
             ['qtype' => 'cardselect'],
             'id',
             'id, audiodata'
         );
-        foreach ($bc_records as $bc_r) {
-            $bc_total++;
-            $bc_audio = !empty($bc_r->audiodata) ? json_decode($bc_r->audiodata, true) : null;
-            if (!is_array($bc_audio) || count($bc_audio) < 2) {
-                $bc_legacy++;
+        foreach ($bcrecords as $bcr) {
+            $bctotal++;
+            $bcaudio = !empty($bcr->audiodata) ? json_decode($bcr->audiodata, true) : null;
+            if (!is_array($bcaudio) || count($bcaudio) < 2) {
+                $bclegacy++;
             }
         }
-        $bc_records->close();
+        $bcrecords->close();
         echo json_encode([
             'ok' => true,
-            'total_cardselect' => $bc_total,
-            'legacy_cardselect' => $bc_legacy,
+            'total_cardselect' => $bctotal,
+            'legacy_cardselect' => $bclegacy,
         ]);
         break;
 
@@ -1255,27 +1308,27 @@ switch ($action) {
             echo json_encode(['ok' => false, 'error' => get_string('bulkregen_admin_only', 'mod_aivideoactivity')]);
             break;
         }
-        $bs_lastid = optional_param('lastid', 0, PARAM_INT);
+        $bslastid = optional_param('lastid', 0, PARAM_INT);
 
         // Find the next legacy cardselect question with id > lastid.
-        $bs_target = null;
-        $bs_records = $DB->get_recordset_select(
+        $bstarget = null;
+        $bsrecords = $DB->get_recordset_select(
             'aivideoactivity_questions',
             "questiontype = :qtype AND id > :lastid",
-            ['qtype' => 'cardselect', 'lastid' => $bs_lastid],
+            ['qtype' => 'cardselect', 'lastid' => $bslastid],
             'id ASC',
             'id, aivideoactivityid, questionnumber, questiondata, audiodata'
         );
-        foreach ($bs_records as $bs_r) {
-            $bs_audio = !empty($bs_r->audiodata) ? json_decode($bs_r->audiodata, true) : null;
-            if (!is_array($bs_audio) || count($bs_audio) < 2) {
-                $bs_target = $bs_r;
+        foreach ($bsrecords as $bsr) {
+            $bsaudio = !empty($bsr->audiodata) ? json_decode($bsr->audiodata, true) : null;
+            if (!is_array($bsaudio) || count($bsaudio) < 2) {
+                $bstarget = $bsr;
                 break;
             }
         }
-        $bs_records->close();
+        $bsrecords->close();
 
-        if (!$bs_target) {
+        if (!$bstarget) {
             echo json_encode([
                 'ok' => true,
                 'done' => true,
@@ -1286,94 +1339,94 @@ switch ($action) {
 
         // Decode questiondata (full question JSON), attach the legacy audiodata
         // so the regen route can detect single-clip cardselect and auto-upgrade.
-        $bs_qdata = json_decode($bs_target->questiondata, true);
-        if (!is_array($bs_qdata)) {
+        $bsqdata = json_decode($bstarget->questiondata, true);
+        if (!is_array($bsqdata)) {
             // Corrupt row — skip it but keep walking.
             echo json_encode([
                 'ok' => true,
                 'done' => false,
-                'lastid' => (int)$bs_target->id,
+                'lastid' => (int)$bstarget->id,
                 'skipped' => true,
-                'message' => 'Skipped corrupt row id=' . (int)$bs_target->id,
+                'message' => 'Skipped corrupt row id=' . (int)$bstarget->id,
             ]);
             break;
         }
-        $bs_existing_audio = !empty($bs_target->audiodata) ? json_decode($bs_target->audiodata, true) : [];
-        if (is_array($bs_existing_audio)) {
-            $bs_qdata['audioData'] = $bs_existing_audio;
+        $bsexistingaudio = !empty($bstarget->audiodata) ? json_decode($bstarget->audiodata, true) : [];
+        if (is_array($bsexistingaudio)) {
+            $bsqdata['audioData'] = $bsexistingaudio;
         }
 
         // Read voice config from the parent activity so the regenerated clips
         // match the activity's existing voice settings.
-        $bs_va = $DB->get_record('aivideoactivity', ['id' => $bs_target->aivideoactivityid], 'id, voicelanguage, voicestyle');
-        $bs_voicelang = ($bs_va && !empty($bs_va->voicelanguage)) ? $bs_va->voicelanguage : 'en-AU';
-        $bs_voiceid = ($bs_va && !empty($bs_va->voicestyle)) ? $bs_va->voicestyle : 'Aoede';
+        $bsva = $DB->get_record('aivideoactivity', ['id' => $bstarget->aivideoactivityid], 'id, voicelanguage, voicestyle');
+        $bsvoicelang = ($bsva && !empty($bsva->voicelanguage)) ? $bsva->voicelanguage : 'en-AU';
+        $bsvoiceid = ($bsva && !empty($bsva->voicestyle)) ? $bsva->voicestyle : 'Aoede';
 
         // Call the SaaS regenerate-audio route with this single question.
-        $bs_url = $apibase . '/api/videoactivity-regenerate-audio';
-        $bs_payload = json_encode([
+        $bsurl = $apibase . '/api/videoactivity-regenerate-audio';
+        $bspayload = json_encode([
             'siteId' => $siteid,
             'apiKey' => $apikey,
-            'questions' => [$bs_qdata],
-            'voiceLanguage' => $bs_voicelang,
-            'voiceId' => $bs_voiceid,
+            'questions' => [$bsqdata],
+            'voiceLanguage' => $bsvoicelang,
+            'voiceId' => $bsvoiceid,
         ]);
 
         set_time_limit(180);
         if (\mod_aivideoactivity\byok::uses('voice')) {
             // Bring your own AI: the clips come from the site's own voice.
-            $bs_raw = json_encode(\mod_aivideoactivity\byok::audio(['siteId' => $siteid, 'apiKey' => $apikey,
-                'questions' => [$bs_qdata], 'voiceLanguage' => $bs_voicelang, 'voiceId' => $bs_voiceid]));
-            $bs_err = '';
-            $bs_httpcode = 200;
+            $bsraw = json_encode(\mod_aivideoactivity\byok::audio(['siteId' => $siteid, 'apiKey' => $apikey,
+                'questions' => [$bsqdata], 'voiceLanguage' => $bsvoicelang, 'voiceId' => $bsvoiceid]));
+            $bserr = '';
+            $bshttpcode = 200;
             $bsownvoice = true;
         } else {
-            $bs_ch = new \curl();
-            $bs_raw = $bs_ch->post($bs_url, $bs_payload, [
+            $bsch = new \curl();
+            $bsraw = $bsch->post($bsurl, $bspayload, [
                 'CURLOPT_TIMEOUT' => 110,
                 'CURLOPT_CONNECTTIMEOUT' => 10,
                 'CURLOPT_HTTPHEADER' => ['Content-Type: application/json'],
             ]);
-            $bs_err = $bs_ch->error;
-            $bs_info = $bs_ch->get_info();
-            $bs_httpcode = (int)$bs_info['http_code'];
+            $bserr = $bsch->error;
+            $bsinfo = $bsch->get_info();
+            $bshttpcode = (int)$bsinfo['http_code'];
             $bsownvoice = false;
         }
 
-        if ($bs_err || $bs_httpcode !== 200) {
+        if ($bserr || $bshttpcode !== 200) {
             echo json_encode([
                 'ok' => false,
                 'done' => false,
-                'lastid' => (int)$bs_target->id,
-                'error' => $bs_err ? ('Connection error: ' . $bs_err) : ('HTTP ' . $bs_httpcode),
+                'lastid' => (int)$bstarget->id,
+                'error' => $bserr ? ('Connection error: ' . $bserr) : ('HTTP ' . $bshttpcode),
             ]);
             break;
         }
 
-        $bs_resp = json_decode($bs_raw, true);
-        if ($bs_httpcode === 200 && !$bsownvoice) {
-            aivideoactivity_report_usage($context, $bs_resp, 'Voiceover regenerated');
+        $bsresp = json_decode($bsraw, true);
+        if ($bshttpcode === 200 && !$bsownvoice) {
+            aivideoactivity_report_usage($context, $bsresp, 'Voiceover regenerated');
         }
-        if (!is_array($bs_resp) || empty($bs_resp['ok']) || empty($bs_resp['questions']) || empty($bs_resp['questions'][0])) {
+        if (!is_array($bsresp) || empty($bsresp['ok']) || empty($bsresp['questions']) || empty($bsresp['questions'][0])) {
             echo json_encode([
                 'ok' => false,
                 'done' => false,
-                'lastid' => (int)$bs_target->id,
-                'error' => isset($bs_resp['error']) ? $bs_resp['error'] : 'Invalid API response',
+                'lastid' => (int)$bstarget->id,
+                'error' => isset($bsresp['error']) ? $bsresp['error'] : 'Invalid API response',
             ]);
             break;
         }
 
-        $bs_newq = $bs_resp['questions'][0];
-        $bs_newaudio = isset($bs_newq['audioData']) ? $bs_newq['audioData'] : null;
+        $bsnewq = $bsresp['questions'][0];
+        $bsnewaudio = isset($bsnewq['audioData']) ? $bsnewq['audioData'] : null;
 
         // Sanity check: only persist if the API actually returned >= 2 clips,
         // otherwise we'd be no-op-overwriting and counting it as upgraded.
-        if (!is_array($bs_newaudio) || count($bs_newaudio) < 2) {
+        if (!is_array($bsnewaudio) || count($bsnewaudio) < 2) {
             echo json_encode([
                 'ok' => false,
                 'done' => false,
-                'lastid' => (int)$bs_target->id,
+                'lastid' => (int)$bstarget->id,
                 'error' => 'API returned fewer than 2 audio clips — upgrade not applied',
             ]);
             break;
@@ -1383,20 +1436,20 @@ switch ($action) {
         // question (which now includes explanations[4] from the regen route);
         // audiodata gets the new 4-clip array as a JSON string for the
         // dedicated column the get-questions reader uses.
-        $bs_update = new stdClass();
-        $bs_update->id = $bs_target->id;
-        $bs_update->questiondata = json_encode($bs_newq);
-        $bs_update->audiodata = json_encode($bs_newaudio);
-        $DB->update_record('aivideoactivity_questions', $bs_update);
+        $bsupdate = new stdClass();
+        $bsupdate->id = $bstarget->id;
+        $bsupdate->questiondata = json_encode($bsnewq);
+        $bsupdate->audiodata = json_encode($bsnewaudio);
+        $DB->update_record('aivideoactivity_questions', $bsupdate);
 
         echo json_encode([
             'ok' => true,
             'done' => false,
-            'lastid' => (int)$bs_target->id,
-            'aivideoactivityid' => (int)$bs_target->aivideoactivityid,
-            'questionnumber' => (int)$bs_target->questionnumber,
-            'clips' => count($bs_newaudio),
-            'message' => 'Upgraded question id=' . (int)$bs_target->id . ' (' . count($bs_newaudio) . ' clips)',
+            'lastid' => (int)$bstarget->id,
+            'aivideoactivityid' => (int)$bstarget->aivideoactivityid,
+            'questionnumber' => (int)$bstarget->questionnumber,
+            'clips' => count($bsnewaudio),
+            'message' => 'Upgraded question id=' . (int)$bstarget->id . ' (' . count($bsnewaudio) . ' clips)',
         ]);
         break;
 

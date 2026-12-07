@@ -30,20 +30,32 @@ require_once($CFG->dirroot . '/mod/aivideoactivity/backup/moodle2/restore_aivide
  * Restore task that provides all the settings and steps to perform one complete restore of the activity.
  */
 class restore_aivideoactivity_activity_task extends restore_activity_task {
+    /**
+     * Define my settings.
+     */
     protected function define_my_settings() {
         // No particular settings for this activity.
     }
 
+    /**
+     * Define my steps.
+     */
     protected function define_my_steps() {
         $this->add_step(new restore_aivideoactivity_activity_structure_step('aivideoactivity_structure', 'aivideoactivity.xml'));
     }
 
+    /**
+     * Define decode contents.
+     */
     public static function define_decode_contents() {
         $contents = [];
         $contents[] = new restore_decode_content('aivideoactivity', ['intro'], 'aivideoactivity');
         return $contents;
     }
 
+    /**
+     * Define decode rules.
+     */
     public static function define_decode_rules() {
         $rules = [];
 
@@ -53,6 +65,9 @@ class restore_aivideoactivity_activity_task extends restore_activity_task {
         return $rules;
     }
 
+    /**
+     * Define restore log rules.
+     */
     public static function define_restore_log_rules() {
         $rules = [];
         $rules[] = new restore_log_rule('aivideoactivity', 'add', 'view.php?id={course_module}', '{aivideoactivity}');
@@ -61,6 +76,9 @@ class restore_aivideoactivity_activity_task extends restore_activity_task {
         return $rules;
     }
 
+    /**
+     * Define restore log rules for course.
+     */
     public static function define_restore_log_rules_for_course() {
         $rules = [];
         $rules[] = new restore_log_rule('aivideoactivity', 'view all', 'index.php?id={course}', null);
