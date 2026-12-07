@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.145 (2026-12-07)
+
+- Store release of the 1.0.144 fixes. 1.0.144 was tagged on GitHub but never reached the lms-labs.com store, so it is released again under a new number with no code change. Nothing to do after upgrading.
+
 ## 1.0.144 (2026-12-07)
 
 - Fixed: the diagnostics page gave a fatal error on Moodle 5.2 and 5.3 when opened without an id, because Moodle removed the old print_error() function. It now shows Moodle's normal "missing parameter" message.
