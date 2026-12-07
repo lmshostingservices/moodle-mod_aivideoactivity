@@ -55,7 +55,7 @@ function aivideoactivity_supports($feature) {
  * Saves a new instance of the module into the database.
  *
  * @param stdClass $data Form data
- * @param mod_aivideoactivity_mod_form|null $mform The form
+ * @param object|null $mform The form (mod_aivideoactivity_mod_form)
  * @return int The id of the newly inserted record
  */
 function aivideoactivity_add_instance($data, ?object $mform = null) {
@@ -133,7 +133,7 @@ function aivideoactivity_add_instance($data, ?object $mform = null) {
  * Updates an instance of the module in the database.
  *
  * @param stdClass $data Form data
- * @param mod_aivideoactivity_mod_form|null $mform The form
+ * @param object|null $mform The form (mod_aivideoactivity_mod_form)
  * @return bool Success/Failure
  */
 function aivideoactivity_update_instance($data, ?object $mform = null) {
