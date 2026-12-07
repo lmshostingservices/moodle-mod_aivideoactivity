@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.144 (2026-12-07)
+
+- Fixed: the diagnostics page gave a fatal error on Moodle 5.2 and 5.3 when opened without an id, because Moodle removed the old print_error() function. It now shows Moodle's normal "missing parameter" message.
+- Supported Moodle versions now include 5.3. Nothing for site administrators to do.
+
 ## 1.0.143 (2026-11-26)
 
 - Added: Bring your own AI. With a Bring your own AI licence in AI Grader Central Config (1.1.0 or later), an administrator can run question writing, narration or both on the site's own AI provider (set up in Moodle's AI settings) instead of LMS Labs credits. The plugin runs the same question-writing steps as the LMS Labs service (the same prompts, format mix, answer shuffling, timestamp matching and narration), so questions come out the same way. Work on the site's own AI goes straight from the site to the provider and uses no LMS Labs credits. Anything left on credits still goes to LMS Labs.

@@ -67,7 +67,7 @@ require_capability('moodle/site:config', context_system::instance());
 // Accept either ?id=X or ?cmid=X (view.php uses ?id= for the cmid).
 $cmid = optional_param('id', 0, PARAM_INT) ?: optional_param('cmid', 0, PARAM_INT);
 if (!$cmid) {
-    print_error('missingparam', 'error', '', 'id or cmid');
+    throw new moodle_exception('missingparam', 'error', '', 'id or cmid');
 }
 
 // Graceful cmid lookup — check if it's a course ID and offer a picker.
