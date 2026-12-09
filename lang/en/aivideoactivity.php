@@ -24,8 +24,6 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-// Module info.
-
 $string['actions'] = 'Actions';
 $string['additionalattempts'] = 'Additional Attempts';
 $string['aivideoactivity:addinstance'] = 'Add a new AI Video Activity';
@@ -230,13 +228,25 @@ $string['pause_explanation'] = 'Pause';
 $string['play_explanation'] = 'Play Explanation';
 $string['pluginadministration'] = 'AI Video Activity administration';
 $string['pluginname'] = 'AI Video Activity';
-$string['privacy:metadata:aivideoactivity_attempts'] = 'Information about user attempts on video activity quizzes.';
-$string['privacy:metadata:aivideoactivity_attempts:answers'] = 'The answers provided by the user.';
-$string['privacy:metadata:aivideoactivity_attempts:timeended'] = 'The time when the attempt was completed.';
-$string['privacy:metadata:aivideoactivity_attempts:timestarted'] = 'The time when the attempt was started.';
-$string['privacy:metadata:aivideoactivity_attempts:userid'] = 'The ID of the user who made the attempt.';
-$string['privacy:metadata:essaygraderai'] = 'Video transcript data is sent to the Essay Grader AI service at lms-labs.com to generate quiz questions.';
-$string['privacy:metadata:essaygraderai:transcriptdata'] = 'The video transcript text submitted for AI question generation.';
+$string['privacy:attemptspath'] = 'Attempts';
+$string['privacy:metadata:attempts'] = 'Each learner\'s attempts at the questions in a video activity.';
+$string['privacy:metadata:attempts:answers'] = 'The answers the learner gave.';
+$string['privacy:metadata:attempts:correctcount'] = 'How many answers were correct.';
+$string['privacy:metadata:attempts:status'] = 'Whether the attempt is in progress or finished.';
+$string['privacy:metadata:attempts:timeended'] = 'When the attempt was finished.';
+$string['privacy:metadata:attempts:timestarted'] = 'When the attempt was started.';
+$string['privacy:metadata:attempts:totalcount'] = 'How many questions the attempt had.';
+$string['privacy:metadata:attempts:userid'] = 'The learner who made the attempt.';
+$string['privacy:metadata:byok_aiprovider'] = 'When the site uses its own AI keys, the video transcript is sent to the AI provider the administrator chose, to write the questions. No learner data is sent.';
+$string['privacy:metadata:byok_aiprovider:transcript'] = 'The video transcript text.';
+$string['privacy:metadata:lmslabs'] = 'Unless the site uses its own AI keys, the video transcript is sent to the LMS Labs AI service at lms-labs.com to write the questions. No learner data is sent.';
+$string['privacy:metadata:lmslabs:siteid'] = 'The site ID of this Moodle site, used to check its LMS Labs licence and credits.';
+$string['privacy:metadata:lmslabs:transcript'] = 'The video transcript text.';
+$string['privacy:metadata:overrides'] = 'Extra attempts a teacher has given a learner.';
+$string['privacy:metadata:overrides:extraattempts'] = 'The number of extra attempts.';
+$string['privacy:metadata:overrides:userid'] = 'The learner given extra attempts.';
+$string['privacy:statusfinished'] = 'Finished';
+$string['privacy:statusinprogress'] = 'In progress';
 $string['question_formats_help'] = 'Select which question formats to include. The AI will distribute questions across your selected formats. At least one format must be selected.';
 $string['question_formats_label'] = 'Question Formats';
 $string['question_of'] = 'Question {$a->current} of {$a->total}';
