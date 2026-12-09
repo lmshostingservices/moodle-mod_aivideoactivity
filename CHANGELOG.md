@@ -3,6 +3,7 @@
 ## 1.0.146 (2026-12-09)
 
 - Privacy: the plugin now reports the data it keeps to Moodle's privacy tools. Learners' attempts and extra attempts can be exported and deleted on request, and the privacy page lists the AI services that receive video transcripts (LMS Labs, or the site's own AI provider). No learner data is sent to either. Nothing to do after upgrading.
+- README rewritten to describe the activity (it held only release notes).
 
 ## 1.0.145 (2026-12-07)
 
