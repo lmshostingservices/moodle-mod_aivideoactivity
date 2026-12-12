@@ -5565,3 +5565,31 @@ body.dark .va-chapter-stamp-btn:hover {
     font-size: 0.85rem;
     color: var(--va-text-muted, #6b7280);
 }
+
+/* Bulk Card Select audio upgrade page. */
+.path-mod-aivideoactivity .va-bulkregen-status {
+    margin: 12px 0;
+    font-weight: 600;
+}
+
+.path-mod-aivideoactivity .va-bulkregen-progress {
+    height: 24px;
+    margin-bottom: 12px;
+}
+
+.path-mod-aivideoactivity .va-bulkregen-log {
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 8px 12px;
+    font-family: monospace;
+    font-size: 0.85rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+}
+
+/* Learner picker on the attempts report. */
+.path-mod-aivideoactivity .va-userinput {
+    width: auto;
+    max-width: 320px;
+}

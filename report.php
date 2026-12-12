@@ -78,8 +78,11 @@ $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 
-// Add CSS.
-$PAGE->requires->css('/mod/aivideoactivity/styles.css');
+// Separate groups: a teacher only sees their own groups' learners.
+$alloweduserids = aivideoactivity_report_userids($cm, $context);
+if ($userid && $alloweduserids !== null && !in_array((int)$userid, $alloweduserids, true)) {
+    throw new moodle_exception('nopermissions', 'error', '', get_string('attemptsreport', 'mod_aivideoactivity'));
+}
 
 echo $OUTPUT->header();
 
@@ -91,6 +94,7 @@ echo html_writer::div(
 );
 
 echo $OUTPUT->heading(get_string('attemptsreport', 'mod_aivideoactivity'));
+groups_print_activity_menu($cm, new moodle_url('/mod/aivideoactivity/report.php', ['id' => $cm->id]));
 
 // Show user filter info.
 if ($user) {
@@ -108,7 +112,9 @@ if ($user) {
 // Build user picker - include all name fields required by fullname().
 $coursecontext = context_course::instance($course->id);
 $namefields = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.email';
-$enrolled = get_enrolled_users($coursecontext, '', 0, $namefields, 'u.lastname, u.firstname, u.id');
+$reportgroup = aivideoactivity_report_group($cm, $context);
+$enrolled = ($reportgroup === false) ? [] :
+    get_enrolled_users($coursecontext, '', $reportgroup, $namefields, 'u.lastname, u.firstname, u.id');
 
 // Also include users who have attempts (in case they're not currently enrolled).
 $attemptuserids = $DB->get_records_sql_menu(
@@ -152,6 +158,9 @@ usort($picker, function ($a, $b) {
 // Prepare options for user picker.
 $useroptions = [];
 foreach ($picker as $pu) {
+    if ($alloweduserids !== null && !in_array((int)$pu->id, $alloweduserids, true)) {
+        continue;
+    }
     $label = fullname($pu, true);
     $url = (new moodle_url('/mod/aivideoactivity/report.php', ['id' => $cm->id, 'userid' => $pu->id]))->out(false);
     $useroptions[] = ['id' => (int)$pu->id, 'label' => $label, 'url' => $url];
@@ -165,8 +174,7 @@ echo html_writer::tag('label', get_string('user') . ':', ['for' => 'va-userinput
 echo html_writer::empty_tag('input', [
     'type' => 'text',
     'id' => 'va-userinput',
-    'class' => 'form-control',
-    'style' => 'max-width:520px; display:inline-block;',
+    'class' => 'form-control d-inline-block va-userinput',
     'list' => 'va-userdatalist',
     'placeholder' => '',
     'value' => $currentlabel,
@@ -174,45 +182,15 @@ echo html_writer::empty_tag('input', [
 ]);
 echo html_writer::start_tag('datalist', ['id' => 'va-userdatalist']);
 foreach ($useroptions as $opt) {
-    echo html_writer::empty_tag('option', ['value' => $opt['label']]);
+    echo html_writer::empty_tag('option', ['value' => $opt['label'], 'data-url' => $opt['url']]);
 }
 echo html_writer::end_tag('datalist');
 $allurl = new moodle_url('/mod/aivideoactivity/report.php', ['id' => $cm->id]);
 echo ' ' . html_writer::link($allurl, get_string('allparticipants'), ['class' => 'btn btn-link p-1']);
-echo html_writer::tag('script', json_encode($useroptions), ['type' => 'application/json', 'id' => 'va-user-map']);
 echo html_writer::end_div();
 
-// User picker JS.
-$js = <<<JS
-(function (){
-  var input = document.getElementById('va-userinput');
-  var dataEl = document.getElementById('va-user-map');
-  if (!input || !dataEl) return;
-  var map = [];
-  try { map = JSON.parse(dataEl.textContent || '[]'); } catch(e){ map = []; }
-
-  function gotoForValue(val){
-    val = (val || '').trim();
-    if (!val) { window.location = '{$allurl->out(false)}'; return true; }
-    var lower = val.toLowerCase();
-
-    // Exact match first.
-    for (var i=0;i<map.length;i++){
-      if ((map[i].label || '').toLowerCase() === lower) { window.location = map[i].url; return true; }
-    }
-    // Single partial match.
-    var matches = map.filter(function (m){ return (m.label || '').toLowerCase().indexOf(lower) !== -1; });
-    if (matches.length === 1) { window.location = matches[0].url; return true; }
-    return false;
-  }
-
-  input.addEventListener('change', function (){ gotoForValue(input.value); });
-  input.addEventListener('keydown', function (e){
-    if (e.key === 'Enter') { if (gotoForValue(input.value)) { e.preventDefault(); } }
-  });
-})();
-JS;
-$PAGE->requires->js_init_code($js);
+// Picking a name opens that learner's attempts.
+$PAGE->requires->js_call_amd('mod_aivideoactivity/userpicker', 'init', [$allurl->out(false)]);
 
 // Build WHERE clause with optional user filter.
 $params = ['vid' => $videoactivity->id, 'status' => 1];
@@ -220,6 +198,15 @@ $where = ['a.aivideoactivityid = :vid', 'a.status = :status'];
 if ($userid) {
     $where[] = 'a.userid = :userid';
     $params['userid'] = $userid;
+}
+if ($alloweduserids !== null) {
+    if ($alloweduserids) {
+        [$ginsql, $ginparams] = $DB->get_in_or_equal($alloweduserids, SQL_PARAMS_NAMED, 'grp');
+        $where[] = 'a.userid ' . $ginsql;
+        $params += $ginparams;
+    } else {
+        $where[] = '1 = 0';
+    }
 }
 $whereclause = implode(' AND ', $where);
 

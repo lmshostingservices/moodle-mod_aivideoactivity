@@ -53,11 +53,15 @@ $PAGE->set_title(get_string('moreattempts', 'mod_aivideoactivity'));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_pagelayout('report');
 
-// Add CSS.
-$PAGE->requires->css('/mod/aivideoactivity/styles.css');
+// Learners this teacher may manage (separate groups).
+$alloweduserids = aivideoactivity_report_userids($cm, $context);
+$reportgroup = aivideoactivity_report_group($cm, $context);
 
 // Actions: Grant +1 for a user, or bulk +1.
 if ($action === 'plusone' && confirm_sesskey() && $userid) {
+    if ($alloweduserids !== null && !in_array($userid, $alloweduserids, true)) {
+        throw new moodle_exception('notingroup');
+    }
     $now = time();
     $rec = $DB->get_record('aivideoactivity_overrides', ['aivideoactivityid' => $videoactivity->id, 'userid' => $userid]);
     if ($rec) {
@@ -78,6 +82,9 @@ if ($action === 'plusone' && confirm_sesskey() && $userid) {
 
 if ($action === 'bulkplusone' && confirm_sesskey()) {
     $selected = optional_param_array('selected', [], PARAM_INT);
+    if ($alloweduserids !== null) {
+        $selected = array_values(array_intersect(array_map('intval', $selected), $alloweduserids));
+    }
     if ($selected) {
         $transaction = $DB->start_delegated_transaction();
         $now = time();
@@ -116,10 +123,10 @@ if ($action === 'bulkplusone' && confirm_sesskey()) {
 
 // Enrolled users who can attempt - include all name fields for fullname().
 $namefields = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.email';
-$users = get_enrolled_users(
+$users = ($reportgroup === false) ? [] : get_enrolled_users(
     $context,
     'mod/aivideoactivity:view',
-    0,
+    (int)$reportgroup,
     $namefields,
     'u.lastname, u.firstname'
 );
@@ -165,6 +172,7 @@ echo html_writer::div(
 );
 
 echo $OUTPUT->heading(get_string('moreattemptsheading', 'mod_aivideoactivity'));
+groups_print_activity_menu($cm, $PAGE->url);
 
 // Bulk +1 form.
 echo html_writer::start_tag('form', ['method' => 'post', 'action' => $PAGE->url]);

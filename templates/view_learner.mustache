@@ -1,0 +1,149 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/view_learner
+
+    The learner's page: the video or audio, the start or continue button, and the question player.
+    Questions are loaded by the player from the server, without their answers.
+
+    Context variables required for this template:
+    * limitreached - message when no attempt is left
+    * eta, etadetail - estimated time
+    * isaudio, audiourl - audio activity and its file
+    * watchgate - the learner must watch or listen first
+    * inprogressid - attempt to continue
+    * startdisabled, haspreviousattempts, attemptslabel
+
+    Example context (json):
+    {
+        "limitreached": "",
+        "eta": "~6 minutes",
+        "etadetail": "Video + 5 quiz questions",
+        "isaudio": false,
+        "audiourl": "",
+        "watchgate": true,
+        "inprogressid": 0,
+        "startdisabled": true,
+        "haspreviousattempts": false,
+        "attemptslabel": "Attempts used: 0 (Unlimited)"
+    }
+}}
+        <div id="va-app" class="va-container">
+{{#limitreached}}
+                <div class="va-card">
+                    <div class="alert alert-warning">
+{{limitreached}}
+                    </div>
+                </div>
+{{/limitreached}}
+{{^limitreached}}
+                <div class="va-eta-banner">
+                    <div class="va-eta-icon-wrap">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <div class="va-eta-body">
+                        <span class="va-eta-label">{{#str}}tpl_estimated_completion_time, mod_aivideoactivity{{/str}}</span>
+                        <span class="va-eta-time">{{eta}}</span>
+                        <span class="va-eta-detail">{{etadetail}}</span>
+                    </div>
+                </div>
+                <div id="va-start-section" class="va-card">
+                    <h3 class="va-card-title">{{#isaudio}}{{#str}}audio_player_title, mod_aivideoactivity{{/str}}{{/isaudio}}{{^isaudio}}{{#str}}video_player_title, mod_aivideoactivity{{/str}}{{/isaudio}}</h3>
+{{#isaudio}}
+                    <div id="va-audio-player-container" class="va-audio-container">
+                        <audio id="va-audio-player" controls preload="metadata" style="width: 100%;">
+{{#audiourl}}
+                            <source src="{{audiourl}}">
+{{/audiourl}}
+                            {{#str}}tpl_audio_unsupported, mod_aivideoactivity{{/str}}
+                        </audio>
+                    </div>
+{{/isaudio}}
+{{^isaudio}}
+                    <div id="va-youtube-player-container" class="va-youtube-container">
+                    </div>
+{{/isaudio}}
+{{#watchgate}}
+                        <div id="va-watch-progress" class="va-watch-progress">
+                            <div class="va-watch-progress-bar">
+                                <div id="va-watch-progress-fill" class="va-watch-progress-fill" style="width: 0%;"></div>
+                            </div>
+                            <p id="va-watch-progress-text" class="va-watch-progress-text">
+{{#isaudio}}{{#str}}listen_requirement_msg, mod_aivideoactivity{{/str}}{{/isaudio}}{{^isaudio}}{{#str}}watch_requirement_msg, mod_aivideoactivity{{/str}}{{/isaudio}}
+                            </p>
+                        </div>
+{{/watchgate}}
+                    <div class="va-video-actions">
+{{#inprogressid}}
+                            <button id="va-continue-attempt-btn" class="va-btn va-btn-primary va-btn-lg" data-attemptid="{{inprogressid}}">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                </svg>
+                                {{#str}}continueattempt, mod_aivideoactivity{{/str}}
+                            </button>
+{{/inprogressid}}
+{{^inprogressid}}
+                            <button id="va-start-quiz-btn" class="va-btn va-btn-primary va-btn-lg"{{#startdisabled}} disabled{{/startdisabled}}>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                </svg>
+{{#haspreviousattempts}}{{#str}}retakequiz, mod_aivideoactivity{{/str}}{{/haspreviousattempts}}{{^haspreviousattempts}}{{#str}}startquiz, mod_aivideoactivity{{/str}}{{/haspreviousattempts}}
+                            </button>
+{{/inprogressid}}
+                        <span class="va-attempts-badge">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M1 4v6h6"></path>
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                            </svg>
+{{attemptslabel}}
+                        </span>
+                    </div>
+                </div>
+                <div id="va-quiz-player" class="va-card" style="display: none;">
+                    <div class="va-quiz-header">
+                        <span id="va-question-counter" class="va-question-counter"></span>
+                        <div class="va-quiz-header-right">
+                            <span class="va-attempts-badge va-attempts-badge-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 4v6h6"></path>
+                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                </svg>
+{{attemptslabel}}
+                            </span>
+                            <span id="va-quiz-score" class="va-quiz-score"></span>
+                        </div>
+                    </div>
+                    <div id="va-question-container" class="va-question-container">
+                        <h4 id="va-question-text" class="va-question-text"></h4>
+                        <div id="va-options-container" class="va-options"></div>
+                    </div>
+                    <div id="va-feedback-container" class="va-feedback" style="display: none;">
+                        <div id="va-feedback-result" class="va-feedback-result"></div>
+                        <p id="va-feedback-explanation" class="va-feedback-explanation"></p>
+                    </div>
+                    <div class="va-quiz-actions">
+                        <button id="va-check-answer-btn" class="va-btn va-btn-primary" disabled>
+{{#str}}check_answer, mod_aivideoactivity{{/str}}                        </button>
+                        <button id="va-try-again-btn" class="va-btn va-btn-warning" style="display: none;">
+{{#str}}try_again, mod_aivideoactivity{{/str}}                        </button>
+                        <button id="va-next-question-btn" class="va-btn va-btn-primary" style="display: none;">
+{{#str}}next_question, mod_aivideoactivity{{/str}}                        </button>
+                    </div>
+                </div>
+                <div id="va-results-section" style="display: none;"></div>
+{{/limitreached}}
+        </div>

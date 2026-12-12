@@ -761,3 +761,39 @@ function mod_aivideoactivity_get_completion_active_rule_descriptions($cm) {
 
     return $descriptions;
 }
+
+/**
+ * The group a report or the extra attempts page shows, following the activity's group mode.
+ *
+ * In separate groups a teacher without moodle/site:accessallgroups only ever sees their own groups.
+ *
+ * @param stdClass|cm_info $cm course module
+ * @param context $context module context
+ * @return int|false group id (0 means everyone), or false when the user may see no one
+ */
+function aivideoactivity_report_group($cm, $context) {
+    $groupmode = groups_get_activity_groupmode($cm);
+    $group = (int)groups_get_activity_group($cm, true);
+    if ($groupmode == SEPARATEGROUPS && !$group && !has_capability('moodle/site:accessallgroups', $context)) {
+        return false;
+    }
+    return $group;
+}
+
+/**
+ * The learners a report or the extra attempts page may list.
+ *
+ * @param stdClass|cm_info $cm course module
+ * @param context $context module context
+ * @return int[]|null user ids, or null when everyone may be listed
+ */
+function aivideoactivity_report_userids($cm, $context): ?array {
+    $group = aivideoactivity_report_group($cm, $context);
+    if ($group === false) {
+        return [];
+    }
+    if ($group === 0) {
+        return null;
+    }
+    return array_map('intval', array_keys(groups_get_members($group, 'u.id')));
+}

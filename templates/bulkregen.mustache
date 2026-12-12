@@ -1,0 +1,46 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/bulkregen
+
+    Site administration page that narrates older card select questions card by card.
+
+    Example context (json):
+    {}
+}}
+<div class="va-bulkregen">
+    <div class="alert alert-info">{{#str}}bulkregen_info, mod_aivideoactivity{{/str}}</div>
+    <div class="alert alert-warning">{{#str}}bulkregen_howto, mod_aivideoactivity{{/str}}</div>
+    <div class="my-3">
+        <button type="button" id="va-bulkregen-count-btn" class="btn btn-secondary" data-testid="button-bulkregen-count">
+            {{#str}}bulkregen_count_button, mod_aivideoactivity{{/str}}
+        </button>
+        <button type="button" id="va-bulkregen-run-btn" class="btn btn-primary" data-testid="button-bulkregen-run" disabled>
+            {{#str}}bulkregen_run_button, mod_aivideoactivity{{/str}}
+        </button>
+        <button type="button" id="va-bulkregen-stop-btn" class="btn btn-warning d-none" data-testid="button-bulkregen-stop">
+            {{#str}}bulkregen_stop_button, mod_aivideoactivity{{/str}}
+        </button>
+    </div>
+    <div id="va-bulkregen-status" class="va-bulkregen-status" aria-live="polite">{{#str}}bulkregen_start, mod_aivideoactivity{{/str}}</div>
+    <div id="va-bulkregen-progress-wrap" class="progress va-bulkregen-progress d-none">
+        <div id="va-bulkregen-progress-bar" class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+            aria-valuenow="0"></div>
+    </div>
+    <div id="va-bulkregen-progress-label" class="small text-muted mb-2"></div>
+    <div id="va-bulkregen-log" class="va-bulkregen-log d-none"></div>
+</div>
