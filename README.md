@@ -25,7 +25,7 @@ Backup and restore and Moodle's privacy tools (export and delete of learners' at
 
 ## Requirements
 
-- Moodle 4.0 to 5.3.
+- Moodle 4.4 to 5.3.
 - An LMS Labs account (Site ID and API key from [lms-labs.com](https://lms-labs.com)). Writing questions and spoken explanations uses LMS Labs credits.
 - Or, with an LMS Labs Bring your own AI licence and AI Grader Central Config (`local_aiconfig` 1.1.0 or later), question writing, narration or both run on the AI provider set up in Moodle's AI settings, with no credits used. Cron must run for this.
 

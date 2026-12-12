@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.147 - 2026-12-12
+
+Changes for the Moodle Plugins directory review. Requires Moodle 4.4 or later (tested on 4.4 to 5.3).
+
+- Security: every answer is now checked on the server. Learners' browsers no longer receive the correct answers, explanations or answer narration until an answer is submitted, and the score and gradebook use only the server's result. In "Try again" mode a wrong answer no longer reveals the correct option. Flashcard decks count as correct once finished. Questions left unanswered now count as wrong when an attempt is finished.
+- Security: learners can no longer send their own text to the voice service. A missing Card Select clip is now made on the server from the stored question, once, and kept.
+- The old ajax.php endpoint and the diagnostics page are gone. The activity now uses Moodle web services (db/services.php) called through core/ajax.
+- The teacher and learner pages and the bulk Card Select audio page now use Mustache templates and translatable strings.
+- The attempts report and the extra attempts page now respect separate groups: a teacher without access to all groups sees and changes only learners in their own groups.
+- Removed the "buy credits" link to lms-labs.com from the activity page.
+- Moodle's styles.css is no longer loaded twice; source file headers completed.
+- Nothing to do after upgrading.
+
 ## 1.0.146 (2026-12-09)
 
 - Privacy: the plugin now reports the data it keeps to Moodle's privacy tools. Learners' attempts and extra attempts can be exported and deleted on request, and the privacy page lists the AI services that receive video transcripts (LMS Labs, or the site's own AI provider). No learner data is sent to either. Nothing to do after upgrading.

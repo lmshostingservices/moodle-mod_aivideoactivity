@@ -1,13 +1,28 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 /**
- * AI Video Activity - Main JavaScript Module
+ * AI Video Activity player and editor.
  *
- * @package
- * @copyright  2025 Essay Grader AI
+ * @module     mod_aivideoactivity/videoactivity
+ * @copyright  2025 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /* global YT */
-define(['jquery'], function($) {
+define(['jquery', 'core/ajax'], function($, Ajax) {
     'use strict';
 
     return {
@@ -43,7 +58,6 @@ define(['jquery'], function($) {
                 return true;
             }
             var selectedAnswer = null;
-            var selectedLabel = null; // Letter label (A/B/C/D) of currently selected MCQ option.
             var audioElement = null;
             var audioContext = null;
             var currentAttemptId = null;
@@ -51,6 +65,7 @@ define(['jquery'], function($) {
             var vaSelectedJobRoles = []; // Multi-select job roles (chips input)
             var regenerationCount = 0;
             var originalQuizData = null;
+            var editorQuizData = null; // The editor's questions while a preview plays.
 
             var ytPlayer = null;
             var watchedSeconds = 0;
@@ -147,25 +162,24 @@ define(['jquery'], function($) {
              *
              * @param {*} action
              * @param {*} params
-             * @param {*} timeout
              */
-            function ajaxCall(action, params, timeout) {
-                var data = $.extend({
-                    action: action,
-                    sesskey: config.sesskey,
-                    cmid: config.cmid
-                }, params || {});
-
-                var opts = {
-                    url: config.wwwroot + '/mod/aivideoactivity/ajax.php',
-                    method: 'POST',
-                    dataType: 'json',
-                    data: data
-                };
-                if (timeout) {
-                    opts.timeout = timeout;
-                }
-                return $.ajax(opts);
+            function ajaxCall(action, params) {
+                var args = {cmid: config.cmid};
+                Object.keys(params || {}).forEach(function(key) {
+                    var value = params[key];
+                    if (value === null || value === undefined) {
+                        return;
+                    }
+                    if (typeof value === 'boolean') {
+                        value = value ? 1 : 0;
+                    } else if (typeof value === 'object') {
+                        value = JSON.stringify(value);
+                    }
+                    args[key.toLowerCase()] = value;
+                });
+                return Ajax.call([{methodname: 'mod_aivideoactivity_' + action, args: args}])[0].then(function(result) {
+                    return JSON.parse(result.json);
+                });
             }
 
             // ==========================================
@@ -180,38 +194,6 @@ define(['jquery'], function($) {
                 var div = document.createElement('div');
                 div.appendChild(document.createTextNode(text));
                 return div.innerHTML;
-            }
-
-            /**
-             *
-             * @param {*} arr
-             */
-            function shuffleArray(arr) {
-                var a = arr.slice();
-                for (var i = a.length - 1; i > 0; i--) {
-                    var j = Math.floor(Math.random() * (i + 1));
-                    var temp = a[i];
-                    a[i] = a[j];
-                    a[j] = temp;
-                }
-                return a;
-            }
-
-            /**
-             *
-             * @param {*} a
-             * @param {*} b
-             */
-            function arraysEqual(a, b) {
-                if (a.length !== b.length) {
-                    return false;
-                }
-                for (var i = 0; i < a.length; i++) {
-                    if (a[i] !== b[i]) {
-                        return false;
-                    }
-                }
-                return true;
             }
 
             /**
@@ -765,7 +747,7 @@ define(['jquery'], function($) {
              *
              */
             function fetchCredits() {
-                ajaxCall('getcredits').done(function(response) {
+                ajaxCall('get_credits').done(function(response) {
                     if (response.ok && response.credits === null) {
                         return;
                     }
@@ -1140,7 +1122,6 @@ define(['jquery'], function($) {
                 var transcript = $('#va-transcript').val() || '';
                 var numQuestions = parseInt($('#va-num-questions').val(), 10) || 5;
                 var watchMode = $('#va-watch-mode').val() || 'none';
-                var watchSeconds = parseInt($('#va-watch-seconds').val(), 10) || 60;
 
                 if (mediaType === 'audio') {
                     if (!audioUrl) {
@@ -1208,14 +1189,9 @@ define(['jquery'], function($) {
                 document.getElementById('va-progress-fill').style.width = '0%';
                 document.getElementById('va-progress-message').textContent = 'Starting generation...';
 
-                ajaxCall('generate', {
-                    mediaType: mediaType,
-                    youtubeUrl: youtubeUrl,
-                    audioUrl: audioUrl,
+                ajaxCall('generate_questions', {
                     transcript: transcript,
                     numQuestions: numQuestions,
-                    watchMode: watchMode,
-                    watchSeconds: watchSeconds,
                     voiceoverEnabled: voiceoverEnabled,
                     voiceLanguage: voiceLanguage,
                     voiceGender: voiceGender,
@@ -1290,7 +1266,7 @@ define(['jquery'], function($) {
              *
              */
             function checkStatus() {
-                ajaxCall('status', {
+                ajaxCall('get_job_status', {
                     jobId: currentJobId
                 }).done(function(response) {
                     statusPollFailures = 0;
@@ -1369,7 +1345,7 @@ define(['jquery'], function($) {
                 var failStreak = 0;
                 var maxFailStreak = 5;
                 var pollTimer = setInterval(function() {
-                    ajaxCall('status', {jobId: jobId}).done(function(sr) {
+                    ajaxCall('get_job_status', {jobId: jobId}).done(function(sr) {
                         failStreak = 0;
                         pollCount++;
                         if (sr.ok) {
@@ -1520,7 +1496,7 @@ define(['jquery'], function($) {
                         ' len=' + adLen + ' firstB64=' + firstLen);
                 });
 
-                ajaxCall('savequestions', {
+                ajaxCall('save_questions', {
                     questions: JSON.stringify(questionsForDb)
                 }).done(function(response) {
                     if (response.ok) {
@@ -2458,7 +2434,7 @@ define(['jquery'], function($) {
                     return qObj;
                 });
 
-                ajaxCall('savequestions', {
+                ajaxCall('save_questions', {
                     questions: JSON.stringify(questionsForDb)
                 }).done(function(response) {
                     if (response.ok) {
@@ -2584,14 +2560,14 @@ define(['jquery'], function($) {
                  * @param {*} retriesLeft
                  */
                 function doReadyBatch(retriesLeft) {
-                    ajaxCall('regenerateinstructions', {
+                    ajaxCall('regenerate_questions', {
                         questions: JSON.stringify(allReadyQuestions),
                         extraInstructions: extraInstructions,
                         voiceLanguage: $('#va-voice-language').val() || 'en-AU',
                         voiceoverEnabled: voiceoverEnabled,
                         voiceGender: $('#va-voice-gender').val() || 'female',
                         voiceId: $('#va-voice-style').val() || 'Aoede'
-                    }, 180000).done(function(response) {
+                    }).done(function(response) {
                         if (response.ok && response.jobId) {
                             // FIX-VA-REGEN-ASYNC (v1.0.90): async job started — poll for results.
                             $btn.text('Regenerating\u2026 0%');
@@ -2717,14 +2693,14 @@ define(['jquery'], function($) {
                  * @param {*} retriesLeft
                  */
                 function doEditBatch(retriesLeft) {
-                    ajaxCall('regenerateinstructions', {
+                    ajaxCall('regenerate_questions', {
                         questions: JSON.stringify(allEditQuestions),
                         extraInstructions: extraInstructions,
                         voiceLanguage: $('#va-voice-language').val() || 'en-AU',
                         voiceoverEnabled: voiceoverEnabled,
                         voiceGender: $('#va-voice-gender').val() || 'female',
                         voiceId: $('#va-voice-style').val() || 'Aoede'
-                    }, 180000).done(function(response) {
+                    }).done(function(response) {
                         if (response.ok && response.jobId) {
                             // FIX-VA-REGEN-ASYNC (v1.0.90): async job started — poll for results.
                             $btn.text('Regenerating\u2026 0%');
@@ -2845,7 +2821,7 @@ define(['jquery'], function($) {
                  * @param {*} attemptsLeft
                  */
                 function doSingleRequest(attemptsLeft) {
-                    ajaxCall('regenerateinstructions', singleRegenParams, 120000).done(function(response) {
+                    ajaxCall('regenerate_questions', singleRegenParams).done(function(response) {
                         if (response.ok && response.jobId) {
                             // Async job — poll until complete.
                             $btn.text('Regenerating\u2026 0%');
@@ -2956,7 +2932,7 @@ define(['jquery'], function($) {
                     return qObj;
                 });
 
-                ajaxCall('regenerateaudio', {
+                ajaxCall('regenerate_audio', {
                     questions: JSON.stringify(questionsForApi),
                     voiceLanguage: voiceLanguage,
                     voiceId: voiceId
@@ -3030,46 +3006,35 @@ define(['jquery'], function($) {
                     return qObj;
                 });
 
-                $.ajax({
-                    url: config.wwwroot + '/mod/aivideoactivity/ajax.php',
-                    method: 'POST',
-                    dataType: 'json',
-                    data: {
-                        action: 'regenerateaudio',
-                        sesskey: config.sesskey,
-                        cmid: config.cmid,
-                        questions: JSON.stringify(questionsForApi),
-                        voiceLanguage: voiceLanguage,
-                        voiceId: voiceId
-                    },
-                    timeout: 120000,
-                    success: function(response) {
-                        if (response.ok && response.questions) {
-                            for (var i = 0; i < response.questions.length; i++) {
-                                if (quizData[i] && response.questions[i].audioData) {
-                                    quizData[i].audioData = response.questions[i].audioData;
-                                }
-                                // FIX-VA-CARDSELECT-LEGACY-AUTOUPGRADE (v1.0.112): the
-                                // server now returns explanations[] for legacy cardselect
-                                // questions that it just auto-upgraded to per-card format.
-                                // Copy the array back so subsequent attempts use per-card
-                                // text + audio. Persisted via saveEditedQuestions below.
-                                if (quizData[i] && response.questions[i].type === 'cardselect' &&
-                                    Array.isArray(response.questions[i].explanations) &&
-                                    response.questions[i].explanations.length > 0) {
-                                    quizData[i].explanations = response.questions[i].explanations;
-                                }
+                ajaxCall('regenerate_audio', {
+                    questions: JSON.stringify(questionsForApi),
+                    voiceLanguage: voiceLanguage,
+                    voiceId: voiceId
+                }).done(function(response) {
+                    if (response.ok && response.questions) {
+                        for (var i = 0; i < response.questions.length; i++) {
+                            if (quizData[i] && response.questions[i].audioData) {
+                                quizData[i].audioData = response.questions[i].audioData;
                             }
-                            saveEditedQuestions(function(saveSuccess) {
-                                callback(saveSuccess);
-                            });
-                        } else {
-                            callback(false);
+                            // FIX-VA-CARDSELECT-LEGACY-AUTOUPGRADE (v1.0.112): the
+                            // server now returns explanations[] for legacy cardselect
+                            // questions that it just auto-upgraded to per-card format.
+                            // Copy the array back so subsequent attempts use per-card
+                            // text + audio. Persisted via saveEditedQuestions below.
+                            if (quizData[i] && response.questions[i].type === 'cardselect' &&
+                                Array.isArray(response.questions[i].explanations) &&
+                                response.questions[i].explanations.length > 0) {
+                                quizData[i].explanations = response.questions[i].explanations;
+                            }
                         }
-                    },
-                    error: function() {
+                        saveEditedQuestions(function(saveSuccess) {
+                            callback(saveSuccess);
+                        });
+                    } else {
                         callback(false);
                     }
+                }).fail(function() {
+                    callback(false);
                 });
             }
 
@@ -3133,7 +3098,7 @@ define(['jquery'], function($) {
 
                 closeSettingsModal();
 
-                ajaxCall('savevoicesettings', {
+                ajaxCall('save_voice_settings', {
                     voiceoverEnabled: newVoiceoverEnabled ? 1 : 0,
                     voiceLanguage: newLanguage,
                     voiceGender: newGender,
@@ -3175,12 +3140,27 @@ define(['jquery'], function($) {
                     alert('No questions to preview.');
                     return;
                 }
+                // The preview plays the saved questions exactly as a learner gets them, checked by the server.
+                ajaxCall('get_questions', {attemptid: 0}).done(function(response) {
+                    if (!response.ok || !response.player || !response.player.length) {
+                        // eslint-disable-next-line no-alert
+                        alert('No questions to preview.');
+                        return;
+                    }
+                    editorQuizData = quizData;
+                    quizData = response.player;
+                    playTeacherPreview();
+                });
+            }
 
+            /**
+             * Play the preview once its questions have loaded.
+             */
+            function playTeacherPreview() {
                 currentQuestionIndex = 0;
                 score = 0;
                 scoredQuestionIndices = {};
                 selectedAnswer = null;
-                selectedLabel = null;
 
                 document.getElementById('va-ready-section').style.display = 'none';
                 document.getElementById('va-quiz-player').style.display = 'block';
@@ -3212,7 +3192,7 @@ define(['jquery'], function($) {
                     btn.textContent = 'Loading...';
                 }
 
-                ajaxCall('startattempt').done(function(response) {
+                ajaxCall('start_attempt').done(function(response) {
                     if (response.ok) {
                         currentAttemptId = response.attemptid;
                         // eslint-disable-next-line no-console
@@ -3261,303 +3241,15 @@ define(['jquery'], function($) {
 
             /**
              *
-             * @param {*} length
-             */
-            function getShuffledIndices(length) {
-                var indices = [];
-                for (var i = 0; i < length; i++) {
-                    indices.push(i);
-                }
-                for (var j = length - 1; j > 0; j--) {
-                    var k = Math.floor(Math.random() * (j + 1));
-                    var temp = indices[j];
-                    indices[j] = indices[k];
-                    indices[k] = temp;
-                }
-                return indices;
-            }
-
-            /**
-             *
              */
             function loadQuestionsFromDatabase() {
                 // eslint-disable-next-line no-console
                 console.log('[VA] Loading questions from database');
 
-                ajaxCall('getquestions').done(function(response) {
-                    if (response.ok && response.questions && response.questions.length > 0) {
-                        // eslint-disable-next-line no-console
-                        console.log('[VA] Loaded questions:', response.questions.length);
-
-                        // FIX-VA-VOICEOVER-DIAG (v1.0.103): log audioData status as
-                        // returned from getquestions so we can confirm whether the DB
-                        // round-trip preserved voiceover bytes.
-                        response.questions.forEach(function(dq, di) {
-                            var ad = dq && dq.audioData;
-                            // eslint-disable-next-line no-nested-ternary
-                            var adLen = Array.isArray(ad) ? ad.length : (ad ? 1 : 0);
-                            var firstLen = Array.isArray(ad) && ad[0] ? ad[0].length : 0;
-                            // eslint-disable-next-line no-console
-                            console.log('[VA-DIAG] load Q' + (di + 1) + ' type=' + (dq && dq.type) +
-                                ' audioData=' +
-                                    // eslint-disable-next-line no-nested-ternary
-                                    (ad === null ? 'null'
-                                        // eslint-disable-next-line no-nested-ternary
-                                        : (ad === undefined ? 'undefined' : (Array.isArray(ad) ? 'array' : typeof ad))) +
-                                ' len=' + adLen + ' firstB64=' + firstLen);
-                        });
-
-                        // eslint-disable-next-line complexity
-                        quizData = response.questions.map(function(q) {
-                            var qtype = q.type || 'mcq';
-
-                            if (qtype === 'cardselect') {
-                                var cards = q.cards || [];
-                                var cardCount = cards.length;
-                                var shuffledCardIndices = getShuffledIndices(cardCount);
-                                var shuffledCards = [];
-                                var newCorrectCardIdx = 0;
-                                var origCorrectIdx = q.correctIndex !== undefined ? parseInt(q.correctIndex, 10) : 0;
-
-                                // FIX-VA-CARDSELECT-PERCARD-VOICEOVER (v1.0.110): cardselect now supports
-                                // per-card explanations + per-card audio (one explanation/clip per card)
-                                // so the player can show the explanation for the card the student actually
-                                // picked instead of always showing the correct card's explanation. Shuffle
-                                // explanations[] and audioData[] positionally with the cards so that
-                                // shuffledExplanations[displayIdx] === origExplanations[shuffledCardIndices[displayIdx]].
-                                // Legacy questions only have q.explanation (singular) and q.audioData=[oneClip] —
-                                // shuffledExplanations stays null and audioData passes through unchanged so the
-                                // player falls back to the v1.0.109 single-clip behaviour for those.
-                                var origExplanations = (Array.isArray(q.explanations) && q.explanations.length === cardCount)
-                                    ? q.explanations.slice() : null;
-                                var origAudioData = (Array.isArray(q.audioData) && q.audioData.length === cardCount)
-                                    ? q.audioData.slice() : null;
-
-                                // FIX-VA-CARDSELECT-CLIENTSIDE-ALIGN (v1.0.125): apply the same
-                                // alignment that server/routes.ts fixCardSelectExplanationOrder()
-                                // performs, but here on the CLIENT side, before shuffling.
-                                //
-                                // WHY: fixCardSelectExplanationOrder() only runs at generate/regen
-                                // time on the AI Grader server. Questions already stored in Moodle
-                                // DBs that were generated BEFORE that fix was introduced arrive here
-                                // with the raw AI output — "Correct." text/audio at slot 0 regardless
-                                // of correctIndex. After a shuffle the per-card indices stay aligned
-                                // with each other, but the WRONG slot plays "Correct." audio.
-                                // Example: correctIndex=2, audioData[0]="Correct." audio →
-                                // student picks card 2 (right one), hears "Incorrect." voiceover.
-                                //
-                                // Pass 1: move the "Correct." explanation (and its matching audio)
-                                //         to origCorrectIdx if it isn't already there.
-                                if (origExplanations &&
-                                    origCorrectIdx >= 0 &&
-                                    origCorrectIdx < origExplanations.length &&
-                                    !(origExplanations[origCorrectIdx] || '').trim().toLowerCase().startsWith('correct')) {
-                                    var correctSlot = -1;
-                                    for (var ali = 0; ali < origExplanations.length; ali++) {
-                                        if ((origExplanations[ali] || '').trim().toLowerCase().startsWith('correct')) {
-                                            correctSlot = ali;
-                                            break;
-                                        }
-                                    }
-                                    if (correctSlot !== -1) {
-                                        var tmpExpl = origExplanations[correctSlot];
-                                        origExplanations[correctSlot] = origExplanations[origCorrectIdx];
-                                        origExplanations[origCorrectIdx] = tmpExpl;
-                                        if (origAudioData) {
-                                            var tmpAud = origAudioData[correctSlot];
-                                            origAudioData[correctSlot] = origAudioData[origCorrectIdx];
-                                            origAudioData[origCorrectIdx] = tmpAud;
-                                        }
-                                        // eslint-disable-next-line no-console
-                                        console.log('[VA-DIAG] clientAlign: moved Correct. expl from slot ' + correctSlot +
-                                            ' to correctIdx ' + origCorrectIdx);
-                                    }
-                                }
-                                // Pass 1.5: FIX-VA-CARDSELECT-AUDIO-LENGTH-ALIGN (v1.0.127):
-                                // Detect the case where the server previously fixed explanation TEXT
-                                // order (explanations[correctIndex] already starts with "Correct."
-                                // so Pass 1 above correctly skipped) but did NOT fix audioData order.
-                                // In this state audioData[0] still holds the "Correct." TTS clip while
-                                // audioData[correctIndex] holds an "Incorrect." clip — the opposite of
-                                // what the shuffle expects.
-                                //
-                                // Detection heuristic: the "Correct. [detailed explanation]" TTS clip
-                                // is reliably longer than an "Incorrect. [short label] isn't right"
-                                // clip, so comparing base64 string lengths (proportional to audio
-                                // byte length) gives a sound proxy. If origAudioData[0] is 10%+
-                                // longer than origAudioData[origCorrectIdx] AND origCorrectIdx != 0,
-                                // swap them — audio[0] is almost certainly the misaligned "Correct."
-                                // narration. For correctly-ordered questions origAudioData[correctIdx]
-                                // IS the longest clip so the comparison returns false and no swap
-                                // occurs, leaving well-formed questions untouched.
-                                //
-                                // FIX-VA-CARDSELECT-AUDIO-NOEXPL-ALIGN (v1.0.128): removed the
-                                // `&& origExplanations` gate from this block.
-                                //
-                                // Previously Pass 1.5 only ran when per-card explanations existed.
-                                // But questions can have per-card audio (audioData.length === cards.length)
-                                // with NO per-card explanations (origExplanations === null) — the teacher
-                                // regenerated audio without regenerating explanations, or the question was
-                                // stored in a state where explanations were missing/mismatched.
-                                // In that case origExplanations is null, the gate skipped Pass 1.5
-                                // entirely, and the AI's "Correct." TTS clip remained at slot 0 regardless
-                                // of correctIndex. After the card shuffle the correct card received the
-                                // wrong audio clip → student hears "Incorrect." voiceover despite selecting
-                                // the right card.
-                                //
-                                // Fix: run the length heuristic whenever:
-                                //   A) origExplanations is null (no per-card text to check) — use audio
-                                //      length alone as the proxy; OR
-                                //   B) origExplanations exists AND explanations[correctIdx] already
-                                //      starts with "Correct." (Pass 1 skipped, text OK, audio may not be)
-                                if (origAudioData && origCorrectIdx !== 0) {
-                                    var shouldCheckAudioAlign = !origExplanations ||
-                                        (origExplanations[origCorrectIdx] || '').trim().toLowerCase().startsWith('correct');
-                                    if (shouldCheckAudioAlign) {
-                                        var aud0 = origAudioData[0] || '';
-                                        var audCidx = origAudioData[origCorrectIdx] || '';
-                                        if (aud0.length > 0 && audCidx.length > 0 && aud0.length > audCidx.length * 1.1) {
-                                            var tmpAud15 = origAudioData[0];
-                                            origAudioData[0] = origAudioData[origCorrectIdx];
-                                            origAudioData[origCorrectIdx] = tmpAud15;
-                                            // eslint-disable-next-line max-len, no-console
-                                            console.log('[VA-DIAG] clientAlign Pass1.5: swapped audio[0]<->audio[' + origCorrectIdx + '] via length heuristic (aud0=' + aud0.length + ' audCidx=' + audCidx.length + ')');
-                                        }
-                                    }
-                                }
-
-                                // Pass 2: sanitise any wrong-card slot that still starts with "Correct."
-                                // (can happen if AI generated multiple Correct. entries).
-                                if (origExplanations) {
-                                    for (var ali2 = 0; ali2 < origExplanations.length; ali2++) {
-                                        if (ali2 === origCorrectIdx) {
-                                            continue;
-                                        }
-                                        if ((origExplanations[ali2] || '').trim().toLowerCase().startsWith('correct')) {
-                                            var cardLbl = (cards[ali2] && cards[ali2].label) ? String(cards[ali2].label).trim()
-                                                : 'This option';
-                                            var body2 = origExplanations[ali2].replace(/^correct[.:!]?\s*/i, '').trim();
-                                            // eslint-disable-next-line max-len
-                                            origExplanations[ali2] = 'Incorrect. ' + (body2 || cardLbl + " isn't the right answer for this question.");
-                                            // eslint-disable-next-line no-console
-                                            console.log('[VA-DIAG] clientAlign: sanitised Correct. at wrong-card slot ' + ali2);
-                                        }
-                                    }
-                                }
-
-                                // eslint-disable-next-line block-scoped-var
-                                var shuffledExplanations = origExplanations ? [] : null;
-                                // eslint-disable-next-line block-scoped-var
-                                var shuffledAudioData = origAudioData ? [] : null;
-
-                                for (var ci = 0; ci < cardCount; ci++) {
-                                    var origIdx = shuffledCardIndices[ci];
-                                    shuffledCards.push(cards[origIdx]);
-                                    if (origExplanations) {
-                                        // eslint-disable-next-line block-scoped-var
-                                        shuffledExplanations.push(origExplanations[origIdx] || '');
-                                    }
-                                    if (origAudioData) {
-                                        // eslint-disable-next-line block-scoped-var
-                                        shuffledAudioData.push(origAudioData[origIdx] || '');
-                                    }
-                                    if (origIdx === origCorrectIdx) {
-                                        newCorrectCardIdx = ci;
-                                    }
-                                }
-
-                                return {
-                                    id: q.id,
-                                    type: 'cardselect',
-                                    question: q.question,
-                                    cards: shuffledCards,
-                                    correctIndex: newCorrectCardIdx,
-                                    explanation: q.explanation || '',
-                                    // eslint-disable-next-line block-scoped-var
-                                    explanations: shuffledExplanations,
-                                    // eslint-disable-next-line block-scoped-var
-                                    audioData: shuffledAudioData !== null ? shuffledAudioData : (q.audioData || null),
-                                    // eslint-disable-next-line camelcase, no-eq-null
-                                    timestamp_seconds: q.timestamp_seconds != null ? q.timestamp_seconds : null
-                                };
-                            }
-
-                            if (qtype === 'mcq') {
-                                var opts = q.options || [];
-                                var expls = q.explanations || [];
-                                var optCount = opts.length;
-                                var shuffledIndices = getShuffledIndices(optCount);
-                                var shuffledOptions = [];
-                                // eslint-disable-next-line block-scoped-var, no-redeclare
-                                var shuffledExplanations = [];
-                                // eslint-disable-next-line block-scoped-var, no-redeclare
-                                var shuffledAudioData = q.audioData ? [] : null;
-                                var shuffledToOriginal = [];
-                                var newCorrectIndex = 0;
-
-                                // FIX-VA-NULL-CORRECTANSWER (v1.0.130): use != null (covers both
-                                // null AND undefined) so parseInt(null)=NaN no longer silently
-                                // defaults newCorrectIndex to 0 (which caused the first displayed
-                                // option to always appear correct after shuffling whenever the AI
-                                // returned correctAnswer:null or the field was absent).
-                                // Compute once outside the loop for efficiency.
-                                // eslint-disable-next-line no-eq-null, no-nested-ternary
-                                var mcqOrigCorrectIdx = q.correctAnswer != null
-                                    ? parseInt(q.correctAnswer, 10)
-                                    // eslint-disable-next-line no-eq-null
-                                    : (q.correctIndex != null ? parseInt(q.correctIndex, 10) : 0);
-                                if (isNaN(mcqOrigCorrectIdx) || mcqOrigCorrectIdx < 0 || mcqOrigCorrectIdx >= optCount) {
-                                    mcqOrigCorrectIdx = 0;
-                                }
-
-                                for (var i = 0; i < optCount; i++) {
-                                    var origIndex = shuffledIndices[i];
-                                    shuffledOptions.push(opts[origIndex] || '');
-                                    // eslint-disable-next-line block-scoped-var
-                                    shuffledExplanations.push(expls[origIndex] || '');
-                                    shuffledToOriginal.push(origIndex);
-                                    // eslint-disable-next-line block-scoped-var
-                                    if (shuffledAudioData && q.audioData && q.audioData[origIndex]) {
-                                        // eslint-disable-next-line block-scoped-var
-                                        shuffledAudioData.push(q.audioData[origIndex]);
-                                    // eslint-disable-next-line block-scoped-var
-                                    } else if (shuffledAudioData) {
-                                        // eslint-disable-next-line block-scoped-var
-                                        shuffledAudioData.push(null);
-                                    }
-                                    if (origIndex === mcqOrigCorrectIdx) {
-                                        newCorrectIndex = i;
-                                    }
-                                }
-
-                                return {
-                                    id: q.id,
-                                    type: qtype,
-                                    question: q.question,
-                                    options: shuffledOptions,
-                                    // eslint-disable-next-line block-scoped-var
-                                    explanations: shuffledExplanations,
-                                    correctAnswer: newCorrectIndex,
-                                    originalCorrectIndex: q.correctAnswer !== undefined ? q.correctAnswer : (q.correctIndex || 0),
-                                    shuffledToOriginal: shuffledToOriginal,
-                                    // eslint-disable-next-line block-scoped-var
-                                    audioData: shuffledAudioData,
-                                    // eslint-disable-next-line camelcase, no-eq-null
-                                    timestamp_seconds: q.timestamp_seconds != null ? q.timestamp_seconds : null
-                                };
-                            }
-
-                            // For non-MCQ types, return the question data as-is.
-                            // Defensively parse statements if returned as a JSON string from the server.
-                            if (q.statements && typeof q.statements === 'string') {
-                                try {
-                                    q.statements = JSON.parse(q.statements);
-                                } catch (e) {
-                                    q.statements = [];
-                                }
-                            }
-                            return q;
-                        });
+                ajaxCall('get_questions', {attemptid: currentAttemptId || 0}).done(function(response) {
+                    if (response.ok && response.player && response.player.length > 0) {
+                        // The server sends the texts only, already shuffled; it checks every answer itself.
+                        quizData = response.player;
 
                         startStudentQuiz();
                     } else {
@@ -3587,7 +3279,6 @@ define(['jquery'], function($) {
                 score = 0;
                 scoredQuestionIndices = {};
                 selectedAnswer = null;
-                selectedLabel = null;
 
                 // Restore saved question position when continuing an in-progress attempt.
                 // localStorage stores currentQuestionIndex AFTER increment so it points to the next
@@ -3808,7 +3499,6 @@ define(['jquery'], function($) {
                 }
 
                 selectedAnswer = null;
-                selectedLabel = null;
 
                 var type = q.type || 'mcq';
                 var checkBtn = document.getElementById('va-check-answer-btn');
@@ -3894,7 +3584,6 @@ define(['jquery'], function($) {
                 optionsContainer.innerHTML = optionsHtml;
 
                 selectedAnswer = null;
-                selectedLabel = null;
                 var checkBtn = document.getElementById('va-check-answer-btn');
 
                 $('.va-option').on('click', function() {
@@ -3904,7 +3593,6 @@ define(['jquery'], function($) {
                     $('.va-option').removeClass('selected');
                     $(this).addClass('selected');
                     selectedAnswer = parseInt($(this).data('index'), 10);
-                    selectedLabel = $(this).data('label') || null;
                     if (checkBtn) {
                         checkBtn.disabled = false;
                     }
@@ -3946,107 +3634,6 @@ define(['jquery'], function($) {
                         checkBtn.disabled = false;
                     }
                 });
-
-                // FIX-VA-CARDSELECT-PREWARM (v1.0.131): fire background Chirp requests for
-                // any missing per-card audio slots the moment the question is displayed.
-                // Students typically take a few seconds to read before clicking — we use
-                // that reading time so audio is ready (or nearly ready) when they do click,
-                // eliminating the ~5 s live-API delay from topUpMissingClipAndPlay().
-                prewarmCardAudio(q);
-            }
-
-            // FIX-VA-CARDSELECT-PREWARM (v1.0.131): pre-fetches missing per-card audio clips
-            // in the background as soon as a card-select question is displayed. Chirp API
-            // calls are fired for every card that has no cached audio, using the same
-            // explanation-text logic as checkCardSelectAnswer(). Results are cached directly
-            // into q.audioData[] so checkCardSelectAnswer() finds them instantly and skips
-            // the on-demand top-up. We never call playVoiceover() here — this is cache-only.
-            // Guard: only runs when config.voiceLanguage is set (voiceover configured for
-            // this activity). Does not overwrite slots already populated.
-            /**
-             *
-             * @param {*} q
-             */
-            function prewarmCardAudio(q) {
-                if (!config.voiceLanguage) {
-                    return;
-                }
-                var cards = q.cards || [];
-                if (!cards.length) {
-                    return;
-                }
-
-                var voiceLanguage = config.voiceLanguage || 'en-AU';
-                var voiceId = config.voiceStyle || 'Aoede';
-                var correctIdx = q.correctIndex !== undefined ? parseInt(q.correctIndex, 10) : 0;
-                var hasPerCardText = Array.isArray(q.explanations) && q.explanations.length === cards.length;
-                var hasPerCardAudio = Array.isArray(q.audioData) && q.audioData.length === cards.length && q.audioData.length > 1;
-
-                // Nothing missing — skip entirely.
-                if (hasPerCardAudio && q.audioData.every(function(a) {
-                    return !!a;
-                })) {
-                    // eslint-disable-next-line no-console
-                    console.log('[VA-DIAG] prewarm skipped — all card audio slots present');
-                    return;
-                }
-
-                cards.forEach(function(card, cardIdx) {
-                    // Skip already-cached slots.
-                    if (hasPerCardAudio && q.audioData[cardIdx]) {
-                        return;
-                    }
-
-                    // Build the explanation text — mirrors checkCardSelectAnswer() exactly.
-                    var isCorrectCard = (cardIdx === correctIdx);
-                    var text;
-                    if (hasPerCardText) {
-                        text = (q.explanations[cardIdx] || q.explanation || '').trim();
-                    } else if (isCorrectCard) {
-                        text = (q.explanation || '').trim();
-                    } else {
-                        var lbl = (card && card.label) ? String(card.label).trim() : 'That option';
-                        text = 'Incorrect. ' + lbl + " isn't quite the right fit here. Have another look at the" +
-                            " question and try a different option.";
-                    }
-                    if (!text) {
-                        return;
-                    }
-
-                    // Ensure correct/incorrect prefix — mirrors ensureVoiceoverPrefix().
-                    if (!/^(Correct|Incorrect)/i.test(text)) {
-                        text = (isCorrectCard ? 'Correct. ' : 'Incorrect. ') + text;
-                    }
-
-                    // eslint-disable-next-line no-console
-                    console.log('[VA-DIAG] prewarm card ' + cardIdx + ' qid=' + (q.id || '?') + ' textLen=' + text.length);
-                    ajaxCall('ttssingle', {
-                        text: text,
-                        voiceLanguage: voiceLanguage,
-                        voiceId: voiceId
-                    }, 30000).done(function(response) {
-                        if (response && response.ok && response.audioData) {
-                            if (!Array.isArray(q.audioData)) {
-                                q.audioData = [];
-                            }
-                            while (q.audioData.length < cards.length) {
-                                q.audioData.push('');
-                            }
-                            if (!q.audioData[cardIdx]) {
-                                q.audioData[cardIdx] = response.audioData;
-                                // eslint-disable-next-line no-console
-                                console.log('[VA-DIAG] prewarm card ' + cardIdx + ' cached len=' + response.audioData.length);
-                            }
-                        } else {
-                            // eslint-disable-next-line no-console
-                            console.log('[VA-DIAG] prewarm card ' + cardIdx + ' TTS failed:', (response && response.error) ||
-                                'no audioData');
-                        }
-                    }).fail(function(xhr, status, error) {
-                        // eslint-disable-next-line no-console
-                        console.log('[VA-DIAG] prewarm card ' + cardIdx + ' request failed:', status, error);
-                    });
-                });
             }
 
             /**
@@ -4055,15 +3642,19 @@ define(['jquery'], function($) {
              */
             function renderMatching(q) {
                 var optionsContainer = document.getElementById('va-options-container');
-                var pairs = q.pairs || [];
+                var pairs = (q.left || []).map(function(text) {
+                    return {left: text};
+                });
                 if (!pairs || pairs.length === 0) {
                     optionsContainer.innerHTML = '<p>No matching pairs available.</p>';
                     return;
                 }
 
-                var rightOptions = shuffleArray(pairs.map(function(p, i) {
-                    return {text: p.right, pairIndex: i};
-                }));
+                // The server sent the definitions already shuffled; pairIndex is a definition's position.
+                var rightOptions = (q.right || []).map(function(text, i) {
+                    return {text: text, pairIndex: i};
+                });
+                var itemResults = [];
 
                 // UserPairings: leftIdx  ->  pairIndex of the right option chosen
                 var userPairings = {};
@@ -4126,7 +3717,7 @@ define(['jquery'], function($) {
                         var cls = 'va-match-item va-match-left-card';
                         var extra = '';
                         if (isSubmitted && isPaired) {
-                            cls += (pairedPairIdx === leftIdx) ? ' va-match-matched' : ' va-match-wrong';
+                            cls += itemResults[leftIdx] ? ' va-match-matched' : ' va-match-wrong';
                         } else if (isPaired) {
                             extra = 'style="border-color:' + color + ';background:' + color + '1a;"';
                         } else if (isSelected) {
@@ -4135,7 +3726,7 @@ define(['jquery'], function($) {
 
                         html += '<div class="' + cls + '" data-left-idx="' + leftIdx + '" ' + extra + '>';
                         if (isSubmitted && isPaired) {
-                            html += (pairedPairIdx === leftIdx) ? checkSvg : crossSvg;
+                            html += itemResults[leftIdx] ? checkSvg : crossSvg;
                         } else if (isPaired) {
                             html += '<span class="va-match-pair-badge" style="background:' + color + '">' + (leftIdx + 1) +
                                 '</span>';
@@ -4169,7 +3760,7 @@ define(['jquery'], function($) {
                         var cls = 'va-match-item va-match-right-card';
                         var extra = '';
                         if (isSubmitted && isPaired) {
-                            cls += (pairedToLeft === opt.pairIndex) ? ' va-match-matched' : ' va-match-wrong';
+                            cls += itemResults[pairedToLeft] ? ' va-match-matched' : ' va-match-wrong';
                         } else if (isPaired) {
                             extra = 'style="border-color:' + color + ';background:' + color + '1a;"';
                         } else if (isAvailable) {
@@ -4183,7 +3774,7 @@ define(['jquery'], function($) {
                                 '</span>';
                         }
                         if (isSubmitted && isPaired) {
-                            html += (pairedToLeft === opt.pairIndex) ? checkSvg : crossSvg;
+                            html += itemResults[pairedToLeft] ? checkSvg : crossSvg;
                         }
                         html += '<span class="va-match-card-text">' + escapeHtml(opt.text) + '</span>';
                         html += '</div>';
@@ -4252,70 +3843,73 @@ define(['jquery'], function($) {
                     var submitBtn = document.getElementById('va-match-submit');
                     if (submitBtn) {
                         submitBtn.addEventListener('click', function() {
-                            isSubmitted = true;
-                            // BUG-VA-MATCH-FALSE-POSITIVE: Old dropdown matching (v1.0.59 and earlier)
-                            // graded allCorrect=true if every dropdown was filled, regardless of whether
-                            // the selections were correct  -  producing false "All matched correctly!" even
-                            // with wrong answers. The click-card UI stores opt.pairIndex (the original
-                            // pair-array index) in userPairings[leftIdx]. Each pairs[i].right has
-                            // pairIndex===i, so the correct answer for left item i is always pairIndex===i.
-                            // Build an explicit correctPairings map to make this invariant self-documenting
-                            // and guard against future regressions.
-                            var correctPairings = {};
-                            pairs.forEach(function(_, i) {
-                                correctPairings[i] = i;
+                            submitBtn.disabled = true;
+                            submitAnswer(q, {pairs: userPairings}).done(function(fb) {
+                                if (!fb.ok) {
+                                    submitBtn.disabled = false;
+                                    showCheckFailed();
+                                    return;
+                                }
+                                isSubmitted = true;
+                                itemResults = fb.items || [];
+                                showMatchingResult(fb);
+                            }).fail(function() {
+                                submitBtn.disabled = false;
+                                showCheckFailed();
                             });
-                            var allCorrect = true;
-                            pairs.forEach(function(_, leftIdx) {
-                                if (userPairings[leftIdx] !== correctPairings[leftIdx]) {
-                                    allCorrect = false;
-                                }
-                            });
-                            renderUI();
-                            if (allCorrect) {
-                                tryScoreCurrentQuestion();
-                                playCorrectSound();
-                                if (q.id) {
-                                    saveAnswerToDatabase(q.id, 0, true);
-                                }
-                                showMatchingFeedback(q, true);
-                            } else {
-                                playIncorrectSound();
-                                var matchFeedback = document.getElementById('va-feedback-container');
-                                if (matchFeedback) {
-                                    matchFeedback.innerHTML = '<div class="va-feedback' +
-                                        ' va-feedback-incorrect"><strong>Some pairs are incorrect.</strong><p>Incorrect pairs are' +
-                                        ' highlighted in red  -  re-pair them to try again.</p></div>';
-                                    matchFeedback.style.display = 'block';
-                                }
-                                // FIX-VA-SCORING-MODE: In first-attempt mode, show Next instead of resetting pairs.
-                                if (config.scoringMode === 1) {
-                                    var matchNextBtn = document.getElementById('va-next-question-btn');
-                                    if (matchNextBtn) {
-                                        matchNextBtn.style.display = 'block';
-                                        matchNextBtn.textContent = (currentQuestionIndex < quizData.length - 1)
-                                            ? 'Next Question' : 'Finish Quiz';
-                                    }
-                                    if (submitBtn) {
-                                        submitBtn.style.display = 'none';
-                                    }
-                                } else {
-                                    setTimeout(function() {
-                                        isSubmitted = false;
-                                        pairs.forEach(function(_, leftIdx) {
-                                            if (userPairings[leftIdx] !== correctPairings[leftIdx]) {
-                                                delete userPairings[leftIdx];
-                                            }
-                                        });
-                                        if (matchFeedback) {
-                                            matchFeedback.style.display = 'none';
-                                            matchFeedback.innerHTML = '';
-                                        }
-                                        renderUI();
-                                    }, 1800);
-                                }
-                            }
                         });
+                    }
+                }
+
+                /**
+                 * Show the server's verdict on the pairs.
+                 *
+                 * @param {Object} fb feedback from the server
+                 */
+                function showMatchingResult(fb) {
+                    var submitBtn = document.getElementById('va-match-submit');
+                    var allCorrect = !!fb.iscorrect;
+                    renderUI();
+                    if (allCorrect) {
+                        tryScoreCurrentQuestion();
+                        playCorrectSound();
+                        showMatchingFeedback(q, true, fb);
+                    } else {
+                        playIncorrectSound();
+                        var matchFeedback = document.getElementById('va-feedback-container');
+                        if (matchFeedback) {
+                            matchFeedback.innerHTML = '<div class="va-feedback' +
+                                ' va-feedback-incorrect"><strong>Some pairs are incorrect.</strong><p>Incorrect pairs are' +
+                                ' highlighted in red  -  re-pair them to try again.</p></div>';
+                            matchFeedback.style.display = 'block';
+                        }
+                        // FIX-VA-SCORING-MODE: In first-attempt mode, show Next instead of resetting pairs.
+                        if (config.scoringMode === 1) {
+                            var matchNextBtn = document.getElementById('va-next-question-btn');
+                            if (matchNextBtn) {
+                                matchNextBtn.style.display = 'block';
+                                matchNextBtn.textContent = (currentQuestionIndex < quizData.length - 1)
+                                    ? 'Next Question' : 'Finish Quiz';
+                            }
+                            if (submitBtn) {
+                                submitBtn.style.display = 'none';
+                            }
+                        } else {
+                            setTimeout(function() {
+                                isSubmitted = false;
+                                pairs.forEach(function(_, leftIdx) {
+                                    if (!itemResults[leftIdx]) {
+                                        delete userPairings[leftIdx];
+                                    }
+                                });
+                                itemResults = [];
+                                if (matchFeedback) {
+                                    matchFeedback.style.display = 'none';
+                                    matchFeedback.innerHTML = '';
+                                }
+                                renderUI();
+                            }, 1800);
+                        }
                     }
                 }
 
@@ -4326,8 +3920,9 @@ define(['jquery'], function($) {
              *
              * @param {*} q
              * @param {*} isCorrect
+             * @param {Object} fb feedback from the server
              */
-            function showMatchingFeedback(q, isCorrect) {
+            function showMatchingFeedback(q, isCorrect, fb) {
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
                     // BUG-VA-MATCH-FEEDBACK-PARAM: Previously ignored the isCorrect parameter and
@@ -4336,18 +3931,11 @@ define(['jquery'], function($) {
                     var fbClass = isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect';
                     var fbTitle = isCorrect ? 'All matched correctly!' : 'Some pairs are incorrect.';
                     feedbackContainer.innerHTML = '<div class="va-feedback ' + fbClass + '"><strong>' + fbTitle + '</strong>' +
-                        (q.explanation ? '<p>' + escapeHtml(q.explanation) + '</p>' : '') + '</div>';
+                        (fb.explanation ? '<p>' + escapeHtml(fb.explanation) + '</p>' : '') + '</div>';
                     feedbackContainer.style.display = 'block';
                 }
-                // FIX-VA-VOICEOVER-DIAG (v1.0.103)
-                // eslint-disable-next-line no-console
-                console.log('[VA-DIAG] guard idx=0 q.type=' + (q && q.type) +
-                    ' hasAD=' + !!(q && q.audioData) +
-                    ' isArr=' + Array.isArray(q && q.audioData) +
-                    ' adLen=' + ((q && q.audioData) ? q.audioData.length : 0) +
-                    ' [0]=' + ((q && q.audioData && q.audioData[0]) ? ('set(' + q.audioData[0].length + ')') : 'EMPTY'));
-                if (q.audioData && q.audioData[0]) {
-                    playVoiceover(q.audioData[0]);
+                if (fb.audio) {
+                    playVoiceover(fb.audio);
                 }
                 var nextBtn = document.getElementById('va-next-question-btn');
                 if (nextBtn) {
@@ -4366,11 +3954,10 @@ define(['jquery'], function($) {
              */
             function renderOrdering(q) {
                 var optionsContainer = document.getElementById('va-options-container');
-                var correctOrder = q.items.slice();
-                var currentOrder = shuffleArray(correctOrder.slice());
-                while (arraysEqual(currentOrder, correctOrder) && correctOrder.length > 1) {
-                    currentOrder = shuffleArray(correctOrder.slice());
-                }
+                // The server sent the items already shuffled; currentOrder holds their positions as sent.
+                var currentOrder = q.items.map(function(_, i) {
+                    return i;
+                });
                 var selectedOrderIdx = null;
 
                 /**
@@ -4391,7 +3978,7 @@ define(['jquery'], function($) {
                             ' stroke-width="2"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9"' +
                             ' cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15"' +
                             ' cy="19" r="1"/></svg></span>';
-                        html += '<span class="va-order-text">' + escapeHtml(item) + '</span>';
+                        html += '<span class="va-order-text">' + escapeHtml(q.items[item]) + '</span>';
                         html += '</div>';
                     });
                     html += '</div></div>';
@@ -4418,7 +4005,6 @@ define(['jquery'], function($) {
                 renderOrderState();
 
                 quizData[currentQuestionIndex]._currentOrder = currentOrder;
-                quizData[currentQuestionIndex]._correctOrder = correctOrder;
                 quizData[currentQuestionIndex]._renderOrderState = renderOrderState;
             }
 
@@ -4428,9 +4014,11 @@ define(['jquery'], function($) {
              */
             function renderColumnSort(q) {
                 var optionsContainer = document.getElementById('va-options-container');
-                var items = shuffleArray(q.items.slice());
+                var items = q.items.slice();
                 var currentItemIdx = 0;
                 var correctCount = 0;
+                var busy = false;
+                var steps = {};
                 var sortedA = [];
                 var sortedB = [];
 
@@ -4476,39 +4064,62 @@ define(['jquery'], function($) {
 
                     if (currentItemIdx < items.length) {
                         $('.va-column').on('click', function() {
+                            if (busy) {
+                                return;
+                            }
+                            busy = true;
                             var chosenCol = $(this).data('col');
                             var item = items[currentItemIdx];
-                            var correct = item.column === chosenCol;
-
-                            if (correct) {
-                                playCorrectSound();
-                                if (chosenCol === 'A') {
-                                    sortedA.push(item);
-                                } else {
-                                    sortedB.push(item);
+                            var itemIdx = currentItemIdx;
+                            checkStep(q, itemIdx, chosenCol).done(function(res) {
+                                busy = false;
+                                if (!res.ok) {
+                                    showCheckFailed();
+                                    return;
                                 }
-                                correctCount++;
-                                currentItemIdx++;
-
-                                if (currentItemIdx >= items.length) {
-                                    tryScoreCurrentQuestion();
-                                    if (q.id) {
-                                        saveAnswerToDatabase(q.id, 0, true);
-                                    }
-                                    renderColState();
-                                    showInteractiveFeedback(q, true);
-                                } else {
-                                    renderColState();
+                                if (!steps[itemIdx]) {
+                                    steps[itemIdx] = {first: !!res.correct, solved: false};
                                 }
-                            } else {
-                                playIncorrectSound();
-                                var sortItem = $('.va-current-sort-item');
-                                sortItem.addClass('va-shake');
-                                setTimeout(function() {
-                                    sortItem.removeClass('va-shake');
-}, 500);
-                            }
+                                steps[itemIdx].solved = steps[itemIdx].solved || !!res.correct;
+                                columnSortResult(res.correct, chosenCol, item);
+                            }).fail(function() {
+                                busy = false;
+                                showCheckFailed();
+                            });
                         });
+                    }
+                }
+
+                /**
+                 * Place the item, or shake it when the server says it belongs elsewhere.
+                 *
+                 * @param {Boolean} correct whether the column was right
+                 * @param {String} chosenCol column chosen
+                 * @param {Object} item item placed
+                 */
+                function columnSortResult(correct, chosenCol, item) {
+                    if (correct) {
+                        playCorrectSound();
+                        if (chosenCol === 'A') {
+                            sortedA.push(item);
+                        } else {
+                            sortedB.push(item);
+                        }
+                        correctCount++;
+                        currentItemIdx++;
+
+                        if (currentItemIdx >= items.length) {
+                            finishSortQuestion(q, steps, renderColState);
+                        } else {
+                            renderColState();
+                        }
+                    } else {
+                        playIncorrectSound();
+                        var sortItem = $('.va-current-sort-item');
+                        sortItem.addClass('va-shake');
+                        setTimeout(function() {
+                            sortItem.removeClass('va-shake');
+}, 500);
                     }
                 }
 
@@ -4521,7 +4132,9 @@ define(['jquery'], function($) {
              */
             function renderCategorySort(q) {
                 var optionsContainer = document.getElementById('va-options-container');
-                var unsorted = shuffleArray(q.items.slice());
+                var unsorted = q.items.slice();
+                var busy = false;
+                var steps = {};
                 var sorted = {};
                 q.categories.forEach(function(_, i) {
                     sorted[i] = [];
@@ -4559,38 +4172,56 @@ define(['jquery'], function($) {
                     if (currentItemIdx < unsorted.length) {
                         $('.va-category-bucket').on('click', function() {
                             var chosenCat = parseInt($(this).data('cat'), 10);
-                            var item = unsorted[currentItemIdx];
-                            // FIX-VA-CATSORT-NORMALIZE: Handle numeric index, string name, or
-                            // string-of-number (e.g. "0") that AI may generate due to example
-                            // mismatch in prompt. All three forms must map to the correct bucket.
-                            var correct = item.category === chosenCat ||
-                                (typeof item.category === 'string' && parseInt(item.category, 10) === chosenCat) ||
-                                item.category === q.categories[chosenCat];
-
-                            if (correct) {
-                                playCorrectSound();
-                                sorted[chosenCat].push(item);
-                                currentItemIdx++;
-
-                                if (currentItemIdx >= unsorted.length) {
-                                    tryScoreCurrentQuestion();
-                                    if (q.id) {
-                                        saveAnswerToDatabase(q.id, 0, true);
-                                    }
-                                    renderCatState();
-                                    showInteractiveFeedback(q, true);
-                                } else {
-                                    renderCatState();
-                                }
-                            } else {
-                                playIncorrectSound();
-                                var sortItem = $('.va-current-sort-item');
-                                sortItem.addClass('va-shake');
-                                setTimeout(function() {
-                                    sortItem.removeClass('va-shake');
-}, 500);
+                            if (busy) {
+                                return;
                             }
+                            busy = true;
+                            var item = unsorted[currentItemIdx];
+                            var itemIdx = currentItemIdx;
+                            checkStep(q, itemIdx, chosenCat).done(function(res) {
+                                busy = false;
+                                if (!res.ok) {
+                                    showCheckFailed();
+                                    return;
+                                }
+                                if (!steps[itemIdx]) {
+                                    steps[itemIdx] = {first: !!res.correct, solved: false};
+                                }
+                                steps[itemIdx].solved = steps[itemIdx].solved || !!res.correct;
+                                categorySortResult(!!res.correct, chosenCat, item);
+                            }).fail(function() {
+                                busy = false;
+                                showCheckFailed();
+                            });
                         });
+                    }
+                }
+
+                /**
+                 * Drop the item in its bucket, or shake it when the server says it belongs elsewhere.
+                 *
+                 * @param {Boolean} correct whether the category was right
+                 * @param {Number} chosenCat category chosen
+                 * @param {Object} item item placed
+                 */
+                function categorySortResult(correct, chosenCat, item) {
+                    if (correct) {
+                        playCorrectSound();
+                        sorted[chosenCat].push(item);
+                        currentItemIdx++;
+
+                        if (currentItemIdx >= unsorted.length) {
+                            finishSortQuestion(q, steps, renderCatState);
+                        } else {
+                            renderCatState();
+                        }
+                    } else {
+                        playIncorrectSound();
+                        var sortItem = $('.va-current-sort-item');
+                        sortItem.addClass('va-shake');
+                        setTimeout(function() {
+                            sortItem.removeClass('va-shake');
+}, 500);
                     }
                 }
 
@@ -4617,7 +4248,6 @@ define(['jquery'], function($) {
                  *
                  * @param {*} knew
                  */
-                // eslint-disable-next-line complexity
                 function advanceCard(knew) {
                     if (finished) {
                         return;
@@ -4631,13 +4261,27 @@ define(['jquery'], function($) {
                         renderFCState();
                     } else {
                         finished = true;
+                        // Got it / Still learning is the learner's own feedback; the server marks a finished deck.
                         var didScore = allKnown;
-                        if (didScore) {
-                            tryScoreCurrentQuestion();
-                        }
-                        if (q.id) {
-                            saveAnswerToDatabase(q.id, 0, didScore);
-                        }
+                        submitAnswer(q, {}).done(function(fb) {
+                            if (!fb.ok) {
+                                return;
+                            }
+                            if (fb.iscorrect) {
+                                tryScoreCurrentQuestion();
+                            }
+                            var fcScoreEl = document.getElementById('va-quiz-score');
+                            if (fcScoreEl) {
+                                fcScoreEl.textContent = 'Score: ' + score + '/' + quizData.length;
+                            }
+                            var fcExpl = document.getElementById('va-fc-explanation');
+                            if (fcExpl && fb.explanation) {
+                                fcExpl.textContent = fb.explanation;
+                            }
+                            if (fb.audio) {
+                                playVoiceover(fb.audio);
+                            }
+                        });
                         // FIX-VA-FLASHCARD-SOUND: Play correct/incorrect tone on flashcard completion
                         if (didScore) {
                             playCorrectSound();
@@ -4679,9 +4323,7 @@ define(['jquery'], function($) {
                             fcHtml += '</div>';
                             fcHtml += '<div class="va-flashcard-completion">';
                             fcHtml += '<div class="va-feedback ' + fbClass + '"><strong>' + fbTitle + '</strong>';
-                            if (q.explanation) {
-                                fcHtml += '<p>' + escapeHtml(q.explanation) + '</p>';
-                            }
+                            fcHtml += '<p id="va-fc-explanation"></p>';
                             fcHtml += '</div>';
                             fcHtml += '<div class="va-flashcard-completion-btn">';
                             fcHtml += '<button class="va-btn va-btn-primary" id="va-flashcard-nav-btn">';
@@ -4701,15 +4343,6 @@ define(['jquery'], function($) {
                         var scoreEl = document.getElementById('va-quiz-score');
                         if (scoreEl) {
                             scoreEl.textContent = 'Score: ' + score + '/' + quizData.length;
-                        }
-                        // FIX-VA-VOICEOVER-DIAG (v1.0.103)
-                        // eslint-disable-next-line no-console
-                        console.log('[VA-DIAG] guard(fc) idx=0 q.type=' + (q && q.type) +
-                            ' hasAD=' + !!(q && q.audioData) +
-                            ' adLen=' + ((q && q.audioData) ? q.audioData.length : 0) +
-                            ' [0]=' + ((q && q.audioData && q.audioData[0]) ? ('set(' + q.audioData[0].length + ')') : 'EMPTY'));
-                        if (q.audioData && q.audioData[0]) {
-                            playVoiceover(q.audioData[0]);
                         }
                     }
                 }
@@ -4800,10 +4433,11 @@ define(['jquery'], function($) {
                 var optionsContainer = document.getElementById('va-options-container');
                 var statements = q.statements || [];
                 var currentStmtIdx = 0;
-                var correctCount = 0;
                 var showingExplanation = false;
                 var lastAnswerCorrect = null;
                 var stmtMissed = {};
+                var tfSteps = {};
+                var tfBusy = false;
 
                 /**
                  *
@@ -4928,14 +4562,7 @@ define(['jquery'], function($) {
                             currentStmtIdx++;
                             showingExplanation = false;
                             if (currentStmtIdx >= statements.length) {
-                                var allCorrect = correctCount === statements.length;
-                                if (allCorrect) {
-                                    tryScoreCurrentQuestion();
-                                }
-                                if (q.id) {
-                                    saveAnswerToDatabase(q.id, 0, allCorrect);
-                                }
-                                showInteractiveFeedback(q, allCorrect);
+                                finishSortQuestion(q, tfSteps, null);
                             } else {
                                 renderTFState();
                             }
@@ -4947,24 +4574,45 @@ define(['jquery'], function($) {
                      * @param {*} chosenTrue
                      */
                     function handleTFAnswer(chosenTrue) {
-                        var stmt = statements[currentStmtIdx];
-                        var correct = chosenTrue === stmt.correct;
-                        lastAnswerCorrect = correct;
-                        if (correct) {
-                            playCorrectSound();
-                            if (config.scoringMode !== 1 || !stmtMissed[currentStmtIdx]) {
-                                correctCount++;
-                            }
-                        } else {
-                            stmtMissed[currentStmtIdx] = true;
-                            playIncorrectSound();
-                            var card = document.getElementById('va-tfs-card');
-                            if (card) {
-                                card.classList.add('va-shake');
-                            }
+                        if (tfBusy) {
+                            return;
                         }
-                        showingExplanation = true;
-                        renderTFState();
+                        tfBusy = true;
+                        var stmtIdx = currentStmtIdx;
+                        checkStep(q, stmtIdx, chosenTrue ? 'true' : 'false').done(function(res) {
+                            tfBusy = false;
+                            if (!res.ok) {
+                                showCheckFailed();
+                                return;
+                            }
+                            var stmt = statements[stmtIdx];
+                            var correct = !!res.correct;
+                            if (res.answer !== undefined) {
+                                // The server shows the right answer once it may be seen.
+                                stmt.correct = !!res.answer;
+                                stmt.explanation = res.explanation || '';
+                            }
+                            if (!tfSteps[stmtIdx]) {
+                                tfSteps[stmtIdx] = {first: correct, solved: false};
+                            }
+                            tfSteps[stmtIdx].solved = tfSteps[stmtIdx].solved || correct;
+                            lastAnswerCorrect = correct;
+                            if (correct) {
+                                playCorrectSound();
+                            } else {
+                                stmtMissed[stmtIdx] = true;
+                                playIncorrectSound();
+                                var card = document.getElementById('va-tfs-card');
+                                if (card) {
+                                    card.classList.add('va-shake');
+                                }
+                            }
+                            showingExplanation = true;
+                            renderTFState();
+                        }).fail(function() {
+                            tfBusy = false;
+                            showCheckFailed();
+                        });
                     }
                 }
 
@@ -4981,10 +4629,13 @@ define(['jquery'], function($) {
              */
             function renderFillInBlank(q) {
                 var optionsContainer = document.getElementById('va-options-container');
-                var blanks = q.blanks || [];
-                var allWords = shuffleArray(blanks.map(function(b) {
-                    return b.answer;
-                }).concat(q.distractors || []));
+                // The server sends the word bank already shuffled and checks the blanks itself.
+                var blanks = [];
+                for (var bi = 0; bi < (q.blankcount || 0); bi++) {
+                    blanks.push({});
+                }
+                var allWords = (q.words || []).slice();
+                var blankResults = [];
                 var filledBlanks = {};
                 var selectedBlankPos = null;
 
@@ -5001,7 +4652,7 @@ define(['jquery'], function($) {
                         var filled = filledBlanks[pos];
                         var blankHtml;
                         if (filled) {
-                            var isCorrect = filled === blanks[pos].answer;
+                            var isCorrect = !!blankResults[pos];
                             blankHtml = '<span class="va-fib-blank va-fib-filled' +
                                 // eslint-disable-next-line no-nested-ternary
                                 (filledBlanks[pos + '_checked'] ? (isCorrect ? ' va-fib-correct' : ' va-fib-incorrect') : '') +
@@ -5091,45 +4742,65 @@ define(['jquery'], function($) {
                     var fibCheckBtn = document.getElementById('va-fib-check');
                     if (fibCheckBtn) {
                         fibCheckBtn.addEventListener('click', function() {
-                            var allCorrect = true;
-                            for (var b = 0; b < blanks.length; b++) {
-                                filledBlanks[b + '_checked'] = true;
-                                if (filledBlanks[b] !== blanks[b].answer) {
-                                    allCorrect = false;
-                                }
+                            fibCheckBtn.disabled = true;
+                            var given = [];
+                            for (var gb = 0; gb < blanks.length; gb++) {
+                                given.push(filledBlanks[gb] || '');
                             }
-                            if (allCorrect) {
-                                playCorrectSound();
-                                tryScoreCurrentQuestion();
-                                if (q.id) {
-                                    saveAnswerToDatabase(q.id, 0, true);
+                            submitAnswer(q, {blanks: given}).done(function(fb) {
+                                if (!fb.ok) {
+                                    fibCheckBtn.disabled = false;
+                                    showCheckFailed();
+                                    return;
                                 }
-                                renderFIBState();
-                                showInteractiveFeedback(q, true);
-                            } else {
-                                playIncorrectSound();
-                                renderFIBState();
-                                // FIX-VA-SCORING-MODE: In first-attempt mode, show Next instead of resetting blanks.
-                                if (config.scoringMode === 1) {
-                                    showInteractiveFeedback(q, false);
-                                    var fibCheckBtnRef = document.getElementById('va-fib-check');
-                                    if (fibCheckBtnRef) {
-                                        fibCheckBtnRef.style.display = 'none';
-                                    }
-                                } else {
-                                    setTimeout(function() {
-                                        for (var b = 0; b < blanks.length; b++) {
-                                            if (filledBlanks[b] !== blanks[b].answer) {
-                                                delete filledBlanks[b];
-                                            }
-                                            delete filledBlanks[b + '_checked'];
-                                        }
-                                        selectedBlankPos = null;
-                                        renderFIBState();
-                                    }, 1500);
+                                blankResults = fb.items || [];
+                                for (var cb = 0; cb < blanks.length; cb++) {
+                                    filledBlanks[cb + '_checked'] = true;
                                 }
-                            }
+                                showFillInBlankResult(fb);
+                            }).fail(function() {
+                                fibCheckBtn.disabled = false;
+                                showCheckFailed();
+                            });
                         });
+                    }
+                }
+
+                /**
+                 * Show the server's verdict on the blanks.
+                 *
+                 * @param {Object} fb feedback from the server
+                 */
+                function showFillInBlankResult(fb) {
+                    var allCorrect = !!fb.iscorrect;
+                    if (allCorrect) {
+                        playCorrectSound();
+                        tryScoreCurrentQuestion();
+                        renderFIBState();
+                        showInteractiveFeedback(q, true, fb);
+                    } else {
+                        playIncorrectSound();
+                        renderFIBState();
+                        // FIX-VA-SCORING-MODE: In first-attempt mode, show Next instead of resetting blanks.
+                        if (config.scoringMode === 1) {
+                            showInteractiveFeedback(q, false, fb);
+                            var fibCheckBtnRef = document.getElementById('va-fib-check');
+                            if (fibCheckBtnRef) {
+                                fibCheckBtnRef.style.display = 'none';
+                            }
+                        } else {
+                            setTimeout(function() {
+                                for (var b = 0; b < blanks.length; b++) {
+                                    if (!blankResults[b]) {
+                                        delete filledBlanks[b];
+                                    }
+                                    delete filledBlanks[b + '_checked'];
+                                }
+                                blankResults = [];
+                                selectedBlankPos = null;
+                                renderFIBState();
+                            }, 1500);
+                        }
                     }
                 }
 
@@ -5141,29 +4812,53 @@ define(['jquery'], function($) {
             }
 
             /**
+             * Submit a sorting or true/false question once every item is done, and show the verdict.
              *
-             * @param {*} q
-             * @param {*} isCorrect
+             * @param {Object} q question
+             * @param {Object} steps this player's own record of the items (used by the teacher preview only)
+             * @param {Function} rerender redraws the question's final state
              */
-            function showInteractiveFeedback(q, isCorrect) {
+            function finishSortQuestion(q, steps, rerender) {
+                submitAnswer(q, {steps: steps}).done(function(fb) {
+                    if (rerender) {
+                        rerender();
+                    }
+                    if (!fb.ok) {
+                        showCheckFailed();
+                        return;
+                    }
+                    if (fb.iscorrect) {
+                        tryScoreCurrentQuestion();
+                    }
+                    showInteractiveFeedback(q, !!fb.iscorrect, fb);
+                }).fail(function() {
+                    if (rerender) {
+                        rerender();
+                    }
+                    showCheckFailed();
+                });
+            }
+
+            /**
+             * Show the verdict on a whole question.
+             *
+             * @param {Object} q question
+             * @param {Boolean} isCorrect verdict
+             * @param {Object} fb feedback from the server (explanation, audio)
+             */
+            function showInteractiveFeedback(q, isCorrect, fb) {
+                fb = fb || {};
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
                     var feedbackClass = isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect';
                     var feedbackTitle = isCorrect ? 'Well done!' : 'Some answers were incorrect.';
                     feedbackContainer.innerHTML = '<div class="va-feedback ' + feedbackClass + '"><strong>' + feedbackTitle +
                         '</strong>' +
-                        (q.explanation ? '<p>' + escapeHtml(q.explanation) + '</p>' : '') + '</div>';
+                        (fb.explanation ? '<p>' + escapeHtml(fb.explanation) + '</p>' : '') + '</div>';
                     feedbackContainer.style.display = 'block';
                 }
-                // FIX-VA-VOICEOVER-DIAG (v1.0.103)
-                // eslint-disable-next-line no-console
-                console.log('[VA-DIAG] guard idx=0 q.type=' + (q && q.type) +
-                    ' hasAD=' + !!(q && q.audioData) +
-                    ' isArr=' + Array.isArray(q && q.audioData) +
-                    ' adLen=' + ((q && q.audioData) ? q.audioData.length : 0) +
-                    ' [0]=' + ((q && q.audioData && q.audioData[0]) ? ('set(' + q.audioData[0].length + ')') : 'EMPTY'));
-                if (q.audioData && q.audioData[0]) {
-                    playVoiceover(q.audioData[0]);
+                if (fb.audio) {
+                    playVoiceover(fb.audio);
                 }
                 var nextBtn = document.getElementById('va-next-question-btn');
                 if (nextBtn) {
@@ -5179,7 +4874,6 @@ define(['jquery'], function($) {
             /**
              *
              */
-            // eslint-disable-next-line complexity
             function checkAnswer() {
                 var q = quizData[currentQuestionIndex];
                 var type = q.type || 'mcq';
@@ -5197,28 +4891,36 @@ define(['jquery'], function($) {
                 if (selectedAnswer === null) {
                     return;
                 }
-                var mcqLetters = ['A', 'B', 'C', 'D'];
-                // FIX-VA-NULL-CORRECTANSWER (v1.0.130): use != null to guard against
-                // correctAnswer:null from DB, which parseInt converts to NaN causing
-                // every answer to be evaluated against an undefined letter (always false).
-                // eslint-disable-next-line no-eq-null, no-nested-ternary
-                var correctIdxRaw = q.correctAnswer != null
-                    ? q.correctAnswer
-                    // eslint-disable-next-line no-eq-null
-                    : (q.correctIndex != null ? q.correctIndex : 0);
-                var correctIdx = parseInt(correctIdxRaw, 10);
-                if (isNaN(correctIdx) || correctIdx < 0) {
-                    correctIdx = 0;
+                var mcqCheckBtn = document.getElementById('va-check-answer-btn');
+                if (mcqCheckBtn) {
+                    mcqCheckBtn.disabled = true;
                 }
-                var isCorrect = selectedLabel !== null
-                    ? selectedLabel === mcqLetters[correctIdx]
-                    : selectedAnswer === correctIdx;
+                $('.va-option').addClass('disabled');
+                var chosen = selectedAnswer;
+                submitAnswer(q, {choice: chosen}).done(function(fb) {
+                    if (!fb.ok) {
+                        showCheckFailed();
+                        return;
+                    }
+                    showMcqFeedback(q, chosen, fb);
+                }).fail(function() {
+                    $('.va-option').removeClass('disabled');
+                    if (mcqCheckBtn) {
+                        mcqCheckBtn.disabled = false;
+                    }
+                    showCheckFailed();
+                });
+            }
 
-                if (q.id) {
-                    var originalIndex = q.shuffledToOriginal ? q.shuffledToOriginal[selectedAnswer] : selectedAnswer;
-                    saveAnswerToDatabase(q.id, originalIndex);
-                }
-
+            /**
+             * Show the server's verdict on a multiple choice answer.
+             *
+             * @param {Object} q question
+             * @param {Number} chosen option shown at this position was picked
+             * @param {Object} fb feedback from the server
+             */
+            function showMcqFeedback(q, chosen, fb) {
+                var isCorrect = !!fb.iscorrect;
                 if (isCorrect) {
                     tryScoreCurrentQuestion();
                     playCorrectSound();
@@ -5226,36 +4928,26 @@ define(['jquery'], function($) {
                     playIncorrectSound();
                 }
 
-                $('.va-option').addClass('disabled');
                 $('.va-option').each(function() {
                     var idx = parseInt($(this).data('index'), 10);
-                    if (idx === correctIdx) {
+                    if (fb.correct !== undefined && idx === fb.correct) {
                         $(this).addClass('correct');
-                    } else if (idx === selectedAnswer && !isCorrect) {
+                    } else if (idx === chosen && !isCorrect) {
                         $(this).addClass('incorrect');
                     }
                 });
 
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
-                    var explanation = q.explanations ? q.explanations[selectedAnswer] : '';
+                    var explanation = fb.explanation || '';
                     feedbackContainer.innerHTML = '<div class="va-feedback ' +
                         (isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect') + '">' +
                         '<strong>' + (isCorrect ? 'Correct!' : 'Incorrect') + '</strong>' +
                         (explanation ? '<p>' + escapeHtml(explanation) + '</p>' : '') + '</div>';
                     feedbackContainer.style.display = 'block';
                 }
-
-                // FIX-VA-VOICEOVER-DIAG (v1.0.103)
-                // eslint-disable-next-line no-console
-                console.log('[VA-DIAG] guard(mcq) idx=' + selectedAnswer + ' q.type=' + (q && q.type) +
-                    ' hasAD=' + !!(q && q.audioData) +
-                    ' isArr=' + Array.isArray(q && q.audioData) +
-                    ' adLen=' + ((q && q.audioData) ? q.audioData.length : 0) +
-                    ' [sel]=' + ((q && q.audioData && q.audioData[selectedAnswer])
-                        ? ('set(' + q.audioData[selectedAnswer].length + ')') : 'EMPTY'));
-                if (q.audioData && q.audioData[selectedAnswer]) {
-                    playVoiceover(q.audioData[selectedAnswer]);
+                if (fb.audio) {
+                    playVoiceover(fb.audio);
                 }
 
                 var checkBtn = document.getElementById('va-check-answer-btn');
@@ -5304,68 +4996,56 @@ define(['jquery'], function($) {
              *
              * @param {*} q
              */
-            // eslint-disable-next-line complexity
             function checkCardSelectAnswer(q) {
                 if (selectedAnswer === null) {
                     return;
                 }
 
-                var correctIdx = q.correctIndex !== undefined ? q.correctIndex : 0;
-                var isCorrect = selectedAnswer === correctIdx;
-
-                if (q.id) {
-                    saveAnswerToDatabase(q.id, selectedAnswer, isCorrect);
+                var csCheckBtn = document.getElementById('va-check-answer-btn');
+                if (csCheckBtn) {
+                    csCheckBtn.disabled = true;
                 }
+                $('.va-card-option').addClass('va-disabled');
+                var chosen = selectedAnswer;
+                submitAnswer(q, {choice: chosen}).done(function(fb) {
+                    if (!fb.ok) {
+                        showCheckFailed();
+                        return;
+                    }
+                    showCardSelectFeedback(q, chosen, fb);
+                }).fail(function() {
+                    $('.va-card-option').removeClass('va-disabled');
+                    if (csCheckBtn) {
+                        csCheckBtn.disabled = false;
+                    }
+                    showCheckFailed();
+                });
+            }
 
+            /**
+             * Show the server's verdict on a card select answer. The server also supplies the picked card's
+             * narration, making it from the stored text the first time it is needed.
+             *
+             * @param {Object} q question
+             * @param {Number} chosen card position picked
+             * @param {Object} fb feedback from the server
+             */
+            // eslint-disable-next-line complexity
+            function showCardSelectFeedback(q, chosen, fb) {
+                var isCorrect = !!fb.iscorrect;
                 if (isCorrect) {
                     tryScoreCurrentQuestion();
                     playCorrectSound();
                 } else {
                     playIncorrectSound();
                 }
-
-                $('.va-card-option').addClass('va-disabled');
-
-                var correctCard = $('.va-card-option[data-index="' + correctIdx + '"]');
-                correctCard.addClass('va-card-correct');
+                if (fb.correct !== undefined) {
+                    $('.va-card-option[data-index="' + fb.correct + '"]').addClass('va-card-correct');
+                }
                 if (!isCorrect) {
-                    var selectedCard = $('.va-card-option[data-index="' + selectedAnswer + '"]');
-                    selectedCard.addClass('va-card-incorrect');
+                    $('.va-card-option[data-index="' + chosen + '"]').addClass('va-card-incorrect');
                 }
-
-                // FIX-VA-CARDSELECT-PERCARD-VOICEOVER (v1.0.110): when the question carries
-                // a per-card explanations[] array (length === cards.length, supplied by the
-                // server when generated/regenerated under v1.0.110+), use the explanation for
-                // the card the student actually picked rather than always showing the correct
-                // card's explanation. Legacy questions only have q.explanation (singular) — keep
-                // showing that on both correct and incorrect (matches v1.0.109 text behaviour;
-                // no answer-leak in text since it was already shown).
-                var hasPerCardText = Array.isArray(q.explanations) && q.cards && q.explanations.length === q.cards.length;
-                // FIX-VA-CARDSELECT-PERCARD-EDITOR (v1.0.116): if per-card text exists but
-                // the specific slot is empty (teacher cleared it in the v1.0.116 editor),
-                // fall back to the overall q.explanation rather than showing "Incorrect"
-                // with no body. Filled per-card text still wins.
-                // FIX-VA-CARDSELECT-RUNTIME-FALLBACK (v1.0.117): even when q.explanations[]
-                // is entirely missing (un-healed legacy question whose data was wiped
-                // before any v1.0.110+ heal/save), build a per-card "Incorrect. {label}
-                // isn't quite the right fit..." string on the fly using the chosen card's
-                // label. This guarantees the student NEVER sees the answer-revealing
-                // q.explanation (singular, which describes the CORRECT card) on a wrong
-                // click — even on the very oldest legacy questions in mum's DB that have
-                // never been regenerated. On correct clicks we still show q.explanation
-                // (the correct-card narration, which is now safe to reveal).
-                var explanation;
-                if (hasPerCardText) {
-                    explanation = q.explanations[selectedAnswer] || q.explanation || '';
-                } else if (isCorrect) {
-                    explanation = q.explanation || '';
-                } else {
-                    var pickedCard = q.cards && q.cards[selectedAnswer];
-                    var pickedLabel = (pickedCard && pickedCard.label) ? String(pickedCard.label).trim() : 'That option';
-                    explanation = 'Incorrect. ' + pickedLabel + " isn't quite the right fit here. Have another" +
-                        " look at the question and try a different option.";
-                }
-
+                var explanation = fb.explanation || '';
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
                     feedbackContainer.innerHTML = '<div class="va-feedback ' +
@@ -5374,70 +5054,8 @@ define(['jquery'], function($) {
                         (explanation ? '<p>' + escapeHtml(explanation) + '</p>' : '') + '</div>';
                     feedbackContainer.style.display = 'block';
                 }
-
-                // FIX-VA-VOICEOVER-DIAG (v1.0.103)
-                // eslint-disable-next-line no-console
-                console.log('[VA-DIAG] guard idx=' + selectedAnswer + ' q.type=' + (q && q.type) +
-                    ' hasAD=' + !!(q && q.audioData) +
-                    ' isArr=' + Array.isArray(q && q.audioData) +
-                    ' adLen=' + ((q && q.audioData) ? q.audioData.length : 0) +
-                    ' hasPerCardText=' + hasPerCardText);
-                // FIX-VA-CARDSELECT-PERCARD-VOICEOVER (v1.0.110): when q.audioData is an array
-                // aligned with cards (length === cards.length, supplied by the server when
-                // generated/regenerated under v1.0.110+), play the audio for the card the
-                // student actually picked. This is safe on incorrect because each clip narrates
-                // its own card's explanation — never spoils the correct answer.
-                //
-                // Legacy questions only have q.audioData=[oneCorrectClip] — fall back to the
-                // v1.0.109 gate (correct OR scoringMode===1) which protects against revealing
-                // the correct-card narration after a wrong click. Mum's existing pre-v1.0.110
-                // quizzes can be upgraded by clicking the "Regenerate audio" button in the
-                // Moodle question editor, which re-calls the AI under the new prompt and
-                // produces per-card explanations + per-card audio.
-                // FIX-VA-CARDSELECT-CHIRP-FALLBACK (v1.0.118): four-way audio playback.
-                // 1) Per-card audio slot ready -> play it.
-                // 2) Per-card audio slot MISSING but per-card text exists -> on-demand
-                //    Google Chirp top-up via /api/videoactivity-tts-single, cached
-                //    in-memory for the rest of the attempt. NEVER browser Web Speech --
-                //    Chirp HD only, project-wide rule for AI Video Activity.
-                // 3) Legacy single-clip path (no per-card array): only safe to play
-                //    on correct OR scoringMode===1 (would otherwise leak the answer).
-                // 4) Wrong-click + legacy + normal scoring -> Chirp top-up using the
-                //    synthesised "Incorrect. {label}..." explanation built above.
-                // FIX-VA-CARDSELECT-VOICEOVER-PREFIX (v1.0.124): helper that guarantees the
-                // text sent to the Chirp top-up TTS call always starts with "Correct." or
-                // "Incorrect." so the student hears the verdict word before the explanation.
-                // AI-generated per-card explanations should already start with those words per
-                // the prompt, but this is a defensive guard for legacy data or prompt drift.
-                var ensureVoiceoverPrefix = function(text, correct) {
-                    var t = (text || '').trim();
-                    if (!t) {
-                        return correct ? 'Correct.' : 'Incorrect.';
-                    }
-                    if (/^(Correct|Incorrect)/i.test(t)) {
-                        return t;
-                    }
-                    return (correct ? 'Correct. ' : 'Incorrect. ') + t;
-                };
-
-                // FIX-VA-CARDSELECT-STALE-AUDIO (v1.0.124): capture the question index NOW
-                // (synchronously) so the topUpMissingClipAndPlay .done() callback can bail
-                // if the student has already moved to the next question by the time the
-                // 10-15 s Chirp API call resolves.  Without this guard the synthesised
-                // audio played over the top of the next (or later) question's content.
-                var _guardQIdx = currentQuestionIndex;
-
-                var hasPerCardAudio = Array.isArray(q.audioData) && q.cards && q.audioData.length === q.cards.length &&
-                    q.audioData.length > 1;
-                if (hasPerCardAudio && q.audioData[selectedAnswer]) {
-                    playVoiceover(q.audioData[selectedAnswer]);
-                } else if (hasPerCardAudio && !q.audioData[selectedAnswer] && explanation && explanation.trim().length > 0) {
-                    topUpMissingClipAndPlay(q, selectedAnswer, ensureVoiceoverPrefix(explanation, isCorrect), _guardQIdx);
-                } else if (!hasPerCardAudio && q.audioData && q.audioData[0] && (isCorrect || config.scoringMode === 1)) {
-                    playVoiceover(q.audioData[0]);
-                } else if (!hasPerCardAudio && !isCorrect && config.scoringMode !== 1 && explanation &&
-                    explanation.trim().length > 0) {
-                    topUpMissingClipAndPlay(q, selectedAnswer, ensureVoiceoverPrefix(explanation, false), _guardQIdx);
+                if (fb.audio) {
+                    playVoiceover(fb.audio);
                 }
 
                 var checkBtn = document.getElementById('va-check-answer-btn');
@@ -5488,17 +5106,39 @@ define(['jquery'], function($) {
              */
             function checkOrderingAnswer(q) {
                 var currentOrder = q._currentOrder;
-                var correctOrder = q._correctOrder;
-
-                if (!currentOrder || !correctOrder) {
+                if (!currentOrder) {
                     return;
                 }
-
-                var isCorrect = arraysEqual(currentOrder, correctOrder);
-
-                if (q.id) {
-                    saveAnswerToDatabase(q.id, 0, isCorrect);
+                var ordBtn = document.getElementById('va-check-answer-btn');
+                if (ordBtn) {
+                    ordBtn.disabled = true;
                 }
+                submitAnswer(q, {order: currentOrder}).done(function(fb) {
+                    if (ordBtn) {
+                        ordBtn.disabled = false;
+                    }
+                    if (!fb.ok) {
+                        showCheckFailed();
+                        return;
+                    }
+                    showOrderingResult(q, fb);
+                }).fail(function() {
+                    if (ordBtn) {
+                        ordBtn.disabled = false;
+                    }
+                    showCheckFailed();
+                });
+            }
+
+            /**
+             * Show the server's verdict on an order.
+             *
+             * @param {Object} q question
+             * @param {Object} fb feedback from the server
+             */
+            function showOrderingResult(q, fb) {
+                var isCorrect = !!fb.iscorrect;
+                var positions = fb.items || [];
 
                 if (isCorrect) {
                     tryScoreCurrentQuestion();
@@ -5506,7 +5146,7 @@ define(['jquery'], function($) {
 
                     $('.va-order-item').addClass('va-order-correct');
 
-                    showInteractiveFeedback(q, true);
+                    showInteractiveFeedback(q, true, fb);
 
                     var checkBtn = document.getElementById('va-check-answer-btn');
                     if (checkBtn) {
@@ -5516,7 +5156,7 @@ define(['jquery'], function($) {
                     playIncorrectSound();
 
                     $('.va-order-item').each(function(idx) {
-                        if (currentOrder[idx] === correctOrder[idx]) {
+                        if (positions[idx]) {
                             $(this).addClass('va-order-correct');
                         } else {
                             $(this).addClass('va-order-wrong');
@@ -5590,7 +5230,6 @@ define(['jquery'], function($) {
                         checkBtn.disabled = true;
                     }
                     selectedAnswer = null;
-                    selectedLabel = null;
 
                     $('.va-card-option').removeClass('va-card-selected va-card-correct va-card-incorrect va-disabled');
                     $('.va-card-option').off('click').on('click', function() {
@@ -5620,7 +5259,6 @@ define(['jquery'], function($) {
                 // FIX-VA-TRYAGAIN-LABEL: Reset selectedLabel so stale letter
                 // from the previous (wrong) attempt cannot be compared against
                 // the correct answer after the student re-selects.
-                selectedLabel = null;
 
                 $('.va-option').removeClass('selected correct incorrect disabled');
                 $('.va-option').off('click').on('click', function() {
@@ -5630,7 +5268,6 @@ define(['jquery'], function($) {
                     $('.va-option').removeClass('selected');
                     $(this).addClass('selected');
                     selectedAnswer = parseInt($(this).data('index'), 10);
-                    selectedLabel = $(this).data('label') || null;
                     // eslint-disable-next-line block-scoped-var
                     if (checkBtn) {
                         // eslint-disable-next-line block-scoped-var
@@ -5674,75 +5311,6 @@ define(['jquery'], function($) {
                 }
             }
 
-            // FIX-VA-CARDSELECT-CHIRP-FALLBACK (v1.0.118): on-demand single-clip TTS via
-            // Google Chirp HD, used when q.audioData[selectedAnswer] is missing.
-            // Triggered by checkCardSelectAnswer when (a) the question has a per-card
-            // audio array but a specific slot is empty (server-side initial TTS failed
-            // or the question was created before v1.0.117), or (b) a legacy single-clip
-            // cardselect question is clicked wrong in normal scoring mode (the singular
-            // q.audioData[0] would leak the correct answer so cannot be played). The
-            // synthesised per-card "Incorrect. {label}..." text is sent to the SaaS,
-            // which calls Google Chirp with the activity's configured voice and returns
-            // base64 OGG_OPUS bytes that playVoiceover() consumes identically to
-            // server-pre-generated clips. The returned clip is cached in-memory on
-            // q.audioData[cardIdx] so subsequent attempts within the same page don't
-            // re-call the API. PROJECT RULE for this plugin: NEVER fall back to the
-            // browser's window.speechSynthesis API -- every voiceover must come from
-            // Google Chirp HD so quality is uniform across cards.
-            // FIX-VA-CARDSELECT-STALE-AUDIO (v1.0.124): guardIdx is the value of
-            // currentQuestionIndex at the moment the student clicked a card.  If the
-            // student navigates away before the Chirp API responds (~10-15 s), the
-            // .done() callback skips playVoiceover() so the stale clip never interrupts
-            // the next question.  The clip is still cached in q.audioData[cardIdx] so
-            // a revisit within the same page load plays instantly.
-            /**
-             *
-             * @param {*} q
-             * @param {*} cardIdx
-             * @param {*} text
-             * @param {*} guardIdx
-             */
-            function topUpMissingClipAndPlay(q, cardIdx, text, guardIdx) {
-                var voiceLanguage = config.voiceLanguage || 'en-AU';
-                var voiceId = config.voiceStyle || 'Aoede';
-                // eslint-disable-next-line no-console
-                console.log('[VA-DIAG] Chirp top-up requested qid=' + (q && q.id) + ' card=' + cardIdx + ' textLen=' +
-                    (text ? text.length : 0) + ' voice=' + voiceId + ' guardIdx=' + guardIdx);
-                ajaxCall('ttssingle', {
-                    text: text,
-                    voiceLanguage: voiceLanguage,
-                    voiceId: voiceId
-                }, 30000).done(function(response) {
-                    if (response && response.ok && response.audioData) {
-                        // Cache aligned with cards array. Pad with empty strings so
-                        // q.audioData[cardIdx] lands at the right index even when the
-                        // question started life with no audio array at all.
-                        var targetLen = (q.cards && q.cards.length) ? q.cards.length : (cardIdx + 1);
-                        if (!Array.isArray(q.audioData)) {
-                            q.audioData = [];
-                        }
-                        while (q.audioData.length < targetLen) {
-                            q.audioData.push('');
-                        }
-                        q.audioData[cardIdx] = response.audioData;
-                        // FIX-VA-CARDSELECT-STALE-AUDIO (v1.0.124): only play if the
-                        // student is still on the same question that triggered this call.
-                        if (guardIdx !== undefined && currentQuestionIndex !== guardIdx) {
-                            // eslint-disable-next-line no-console
-                            console.log('[VA-DIAG] Chirp top-up resolved but question changed (' + guardIdx + ' -> ' +
-                                currentQuestionIndex + ') — clip cached, not played');
-                            return;
-                        }
-                        playVoiceover(response.audioData);
-                    } else {
-                        // eslint-disable-next-line no-console
-                        console.log('[VA] Chirp top-up failed:', (response && response.error) || 'unknown');
-                    }
-                }).fail(function(xhr, status, error) {
-                    // eslint-disable-next-line no-console
-                    console.log('[VA] Chirp top-up request failed:', status, error);
-                });
-            }
 
             /**
              *
@@ -5770,39 +5338,47 @@ define(['jquery'], function($) {
             }
 
             /**
+             * Send a whole answer to the server, which checks it, records it and returns the feedback.
              *
-             * @param {*} questionId
-             * @param {*} answerIndex
-             * @param {*} isCorrectOverride
+             * @param {Object} q question as the player was sent it
+             * @param {Object} response the learner's answer
+             * @return {Promise} feedback: iscorrect, and per type correct, items, explanation, audio
              */
-            function saveAnswerToDatabase(questionId, answerIndex, isCorrectOverride) {
-                if (!currentAttemptId) {
-                    return;
-                }
-
-                var params = {
-                    attemptid: currentAttemptId,
-                    questionid: questionId,
-                    answerindex: answerIndex !== undefined ? answerIndex : 0
-                };
-
-                // For non-MCQ types, send iscorrect directly.
-                if (isCorrectOverride !== undefined) {
-                    params.iscorrect = isCorrectOverride ? 1 : 0;
-                }
-
-                ajaxCall('saveanswer', params).done(function(response) {
-                    if (response.ok) {
-                        // eslint-disable-next-line no-console
-                        console.log('[VA] Answer saved successfully');
-                    } else {
-                        // eslint-disable-next-line no-console
-                        console.error('[VA] Failed to save answer:', response.error);
-                    }
-                }).fail(function(xhr, status, error) {
-                    // eslint-disable-next-line no-console
-                    console.error('[VA] Save answer request failed:', status, error);
+            function submitAnswer(q, response) {
+                return ajaxCall('submit_answer', {
+                    attemptid: currentAttemptId || 0,
+                    questionid: q.id,
+                    response: JSON.stringify(response || {})
                 });
+            }
+
+            /**
+             * Check one item of a true/false or sorting question on the server.
+             *
+             * @param {Object} q question
+             * @param {Number} item item position as shown
+             * @param {String} choice the choice made
+             * @return {Promise} result: correct, and answer/explanation when they may be shown
+             */
+            function checkStep(q, item, choice) {
+                return ajaxCall('check_step', {
+                    attemptid: currentAttemptId || 0,
+                    questionid: q.id,
+                    item: item,
+                    choice: String(choice)
+                });
+            }
+
+            /**
+             * Tell the learner an answer could not be checked.
+             */
+            function showCheckFailed() {
+                var fc = document.getElementById('va-feedback-container');
+                if (fc) {
+                    fc.innerHTML = '<div class="va-feedback va-feedback-incorrect"><strong>' +
+                        escapeHtml(config.strings.checkfailed) + '</strong></div>';
+                    fc.style.display = 'block';
+                }
             }
 
             // ==========================================
@@ -6023,7 +5599,7 @@ define(['jquery'], function($) {
                     return;
                 }
 
-                ajaxCall('finishattempt', {
+                ajaxCall('finish_attempt', {
                     attemptid: currentAttemptId
                 }).done(function(response) {
                     if (response.ok) {
@@ -6069,6 +5645,10 @@ define(['jquery'], function($) {
                 document.getElementById('va-results-section').style.display = 'none';
 
                 if (config.isTeacher) {
+                    if (editorQuizData) {
+                        quizData = editorQuizData;
+                        editorQuizData = null;
+                    }
                     document.getElementById('va-ready-section').style.display = 'block';
                 } else {
                     // FIX-VA-GATE: Re-show the video section so the watch gate is
@@ -6414,7 +5994,7 @@ define(['jquery'], function($) {
                 updateCostDisplay();
 
                 if (config.questionCount > 0) {
-                    ajaxCall('getquestions').done(function(response) {
+                    ajaxCall('get_questions', {attemptid: 0}).done(function(response) {
                         if (response.ok && response.questions && response.questions.length > 0) {
                             quizData = response.questions.map(function(q) {
                                 return q;
