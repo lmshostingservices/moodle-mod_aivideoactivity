@@ -257,7 +257,7 @@ class byok {
             'contextid' => $context->id,
             'status' => 'pending',
             'progress' => 0,
-            'progressMessage' => 'Queued for processing',
+            'progressMessage' => get_string('byok:queued', 'mod_aivideoactivity'),
             'questions' => null,
             'error' => null,
         ]);
@@ -320,10 +320,13 @@ class byok {
             \core\task\manager::queue_adhoc_task($task);
         }
         if ($job === false) {
-            return self::is_job($jobid) ? ['ok' => false, 'error' => 'Job not found'] : null;
+            if (!self::is_job($jobid)) {
+                return null;
+            }
+            return ['ok' => false, 'error' => get_string('byok:jobnotfound', 'mod_aivideoactivity')];
         }
         if ((int) $job['contextid'] !== (int) $context->id) {
-            return ['ok' => false, 'error' => 'Job not found'];
+            return ['ok' => false, 'error' => get_string('byok:jobnotfound', 'mod_aivideoactivity')];
         }
         $doc = ['ok' => true, 'status' => $job['status'], 'progress' => $job['progress'],
             'progressMessage' => $job['progressMessage']];
@@ -380,10 +383,14 @@ class byok {
                 }
             }
             $save(['status' => 'completed', 'progress' => 100,
-                'progressMessage' => 'Video activity questions generated!', 'questions' => $questions]);
+                'progressMessage' => get_string('byok:generated', 'mod_aivideoactivity'),
+                'questions' => $questions]);
         } catch (\Throwable $e) {
             $error = $e instanceof js_error ? $e->getMessage() : self::message($e);
-            $save(['status' => 'failed', 'error' => $error !== '' ? $error : 'Generation failed']);
+            if ($error === '') {
+                $error = get_string('js_generationfailed', 'mod_aivideoactivity');
+            }
+            $save(['status' => 'failed', 'error' => $error]);
         } finally {
             engine::$progress = null;
         }

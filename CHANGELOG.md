@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.148 - 2026-12-21
+
+Changes for the Moodle Plugins directory review (MMRT-368). Requires Moodle 4.4 or later (tested on 4.4 to 5.3).
+
+- Every text in the activity editor and player is now translatable. About 250 texts that were written in English inside the JavaScript (buttons, labels, placeholders, messages, results screen) now come from the language file and are loaded with core/str. The 320 industry and sector names in the scenario options are translatable too (the English name is still what is sent to the AI).
+- The notices on the plugin settings page and the job progress messages now use language strings.
+- Text placed in the editor's fields is now escaped for HTML attributes as well as text.
+- Nothing to do after upgrading.
+
 ## 1.0.147 - 2026-12-12
 
 Changes for the Moodle Plugins directory review. Requires Moodle 4.4 or later (tested on 4.4 to 5.3).

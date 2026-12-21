@@ -137,9 +137,6 @@ if ($audiofiles) {
         $audiofile->get_filename()
     )->out(false);
 }
-$jsstrings = [
-    'checkfailed' => get_string('js_checkfailed', 'mod_aivideoactivity'),
-];
 
 if ($cancreate) {
     // Teacher view.
@@ -184,7 +181,6 @@ if ($cancreate) {
         'cmid' => $cm->id,
         'wwwroot' => $CFG->wwwroot,
         'isTeacher' => true,
-        'strings' => $jsstrings,
         'byok' => $byokstate,
         'byokStrings' => [
             'formula' => get_string('js_byokformula', 'mod_aivideoactivity'),
@@ -290,11 +286,8 @@ if ($cancreate) {
         'cmid' => $cm->id,
         'wwwroot' => $CFG->wwwroot,
         'isTeacher' => false,
-        'strings' => $jsstrings,
         'questionCount' => (int)$questioncount,
         'attemptsUsed' => $attemptsused,
-        'attemptsUsedStr' => get_string('attemptsused', 'mod_aivideoactivity'),
-        'attemptsUnlimitedStr' => get_string('unlimited', 'mod_aivideoactivity'),
         'maxAttempts' => $maxattempts,
         'canAttempt' => $canattempt,
         'hasInProgress' => !empty($inprogress),
