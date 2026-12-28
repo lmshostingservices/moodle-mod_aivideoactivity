@@ -1,0 +1,102 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/results
+
+    Results of a finished attempt.
+
+    Context variables required for this template:
+    * ringclass - colour class of the score ring
+    * offset - where the ring ends
+    * percent - score as a percentage
+    * score - right answers
+    * incorrect - wrong answers
+    * total - number of questions
+    * title - heading
+    * message - message
+    * grade - passed and text, when the activity has a grade to pass, or false
+    * retakelabel - label of the retake button, or empty
+    * courseurl - address of the course
+
+    Example context (json):
+    {
+        "ringclass": "excellent",
+        "offset": 94.2,
+        "percent": 80,
+        "score": 4,
+        "incorrect": 1,
+        "total": 5,
+        "title": "Well done",
+        "message": "You passed the quiz.",
+        "grade": {
+            "passed": true,
+            "text": "80 / 100 (pass mark 50)"
+        },
+        "retakelabel": "Retake quiz",
+        "courseurl": "https://example.com/course/view.php?id=2"
+    }
+}}
+<div class="va-results-card">
+    <div class="va-results-header">
+        <span class="va-results-badge"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>{{#str}}js_quizcomplete, mod_aivideoactivity{{/str}}</span>
+    </div>
+    <div class="va-results-body">
+        <div class="va-score-ring">
+            <svg viewBox="0 0 180 180">
+                <defs>
+                    <linearGradient id="vaScoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#667eea" />
+                        <stop offset="100%" style="stop-color:#764ba2" />
+                    </linearGradient>
+                </defs>
+                <circle class="va-score-ring-bg" cx="90" cy="90" r="75" />
+                <circle class="va-score-ring-fill {{ringclass}}" cx="90" cy="90" r="75" data-target-offset="{{offset}}" />
+            </svg>
+            <div class="va-score-center">
+                <div class="va-score-percent {{ringclass}}" data-target-percent="{{percent}}">0%</div>
+                <div class="va-score-label">{{score}} / {{total}}</div>
+            </div>
+        </div>
+        <h3 class="va-results-title">{{title}}</h3>
+        <p class="va-results-message">{{message}}</p>
+        <div class="va-results-stats">
+            <div class="va-results-stat">
+                <div class="va-results-stat-value correct">{{score}}</div>
+                <div class="va-results-stat-label">{{#str}}js_stat_correct, mod_aivideoactivity{{/str}}</div>
+            </div>
+            <div class="va-results-stat">
+                <div class="va-results-stat-value incorrect">{{incorrect}}</div>
+                <div class="va-results-stat-label">{{#str}}js_stat_incorrect, mod_aivideoactivity{{/str}}</div>
+            </div>
+            <div class="va-results-stat">
+                <div class="va-results-stat-value">{{total}}</div>
+                <div class="va-results-stat-label">{{#str}}js_stat_questions, mod_aivideoactivity{{/str}}</div>
+            </div>
+        </div>
+        {{#grade}}
+        <div class="va-grade-result {{#passed}}va-grade-passed{{/passed}}{{^passed}}va-grade-failed{{/passed}}">
+            {{#passed}}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>{{/passed}}
+            {{^passed}}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>{{/passed}}
+            <span>{{text}}</span>
+        </div>
+        {{/grade}}
+        <div class="va-results-actions">
+            {{#retakelabel}}<button type="button" id="va-retake-btn" class="va-btn va-btn-primary"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>{{retakelabel}}</button>{{/retakelabel}}
+            <a href="{{courseurl}}" class="va-btn va-btn-secondary"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>{{#str}}js_backtocourse, mod_aivideoactivity{{/str}}</a>
+        </div>
+    </div>
+</div>
