@@ -1,0 +1,82 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/question_flashcards
+
+    One flashcard of a deck, and the verdict after the last one.
+
+    Context variables required for this template:
+    * percent - width of the progress bar
+    * done - items done
+    * total - number of items
+    * number - number of the card
+    * front - front text
+    * back - back text
+    * flipped - whether the answer side shows
+    * nextlabel - label of the next card button, or empty
+    * finished - correct, title and button label once the deck is finished, or false
+
+    Example context (json):
+    {
+        "percent": 50,
+        "done": 1,
+        "total": 2,
+        "number": 1,
+        "front": "What does PPE stand for?",
+        "back": "Personal protective equipment",
+        "flipped": true,
+        "nextlabel": "Next card",
+        "finished": false
+    }
+}}
+<div class="va-flashcards-container">
+    <div class="va-columnsort-progress">
+        <div class="va-columnsort-progress-bar"><div class="va-columnsort-progress-fill" style="width:{{percent}}%"></div></div>
+        <span>{{done}} / {{total}}</span>
+    </div>
+    <div class="va-flashcard-wrapper">
+        <div class="va-flashcard{{#flipped}} va-flashcard-flipped{{/flipped}}"{{^finished}} id="va-flashcard"{{/finished}}>
+            <div class="va-flashcard-face va-flashcard-front">
+                <div class="va-flashcard-number">{{number}}</div>
+                <div class="va-flashcard-label">{{#str}}js_question, mod_aivideoactivity{{/str}}</div>
+                <div class="va-flashcard-text">{{front}}</div>
+                {{^finished}}<div class="va-flashcard-hint"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 15l-2 5L9 9l11 4-5 2z"/><path d="M14.25 14.25L18 10"/></svg> {{#str}}js_taptoreveal, mod_aivideoactivity{{/str}}</div>{{/finished}}
+            </div>
+            <div class="va-flashcard-face va-flashcard-back">
+                <div class="va-flashcard-back-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div>
+                <div class="va-flashcard-label">{{#str}}js_answer, mod_aivideoactivity{{/str}}</div>
+                <div class="va-flashcard-text">{{back}}</div>
+            </div>
+        </div>
+    </div>
+    {{#nextlabel}}
+    <div class="va-flashcard-actions va-flashcard-self-assess">
+        <button type="button" class="va-btn va-btn-primary" id="va-flashcard-got-it">{{nextlabel}}</button>
+    </div>
+    {{/nextlabel}}
+    {{#finished}}
+    <div class="va-flashcard-completion">
+        <div class="va-feedback {{#correct}}va-feedback-correct{{/correct}}{{^correct}}va-feedback-incorrect{{/correct}}">
+            <strong>{{title}}</strong>
+            <p id="va-fc-explanation"></p>
+        </div>
+        <div class="va-flashcard-completion-btn">
+            <button type="button" class="va-btn va-btn-primary" id="va-flashcard-nav-btn">{{button}}</button>
+        </div>
+    </div>
+    {{/finished}}
+</div>

@@ -1,0 +1,31 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/youtube_preview
+
+    Preview of the video the teacher entered, or a message when the address is wrong.
+
+    Context variables required for this template:
+    * videoid - YouTube video id, or empty when the address is wrong
+
+    Example context (json):
+    {
+        "videoid": "dQw4w9WgXcQ"
+    }
+}}
+{{#videoid}}<iframe style="width:100%;height:315px;border:0;" src="https://www.youtube.com/embed/{{videoid}}" title="{{#str}}video_player_title, mod_aivideoactivity{{/str}}" allowfullscreen></iframe>{{/videoid}}
+{{^videoid}}<p style="color:#ef4444;">{{#str}}js_invalidyoutube, mod_aivideoactivity{{/str}}</p>{{/videoid}}

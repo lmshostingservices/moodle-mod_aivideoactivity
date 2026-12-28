@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.149 - 2026-12-28
+
+Tidy-up suggested in the Moodle Marketplace review. Requires Moodle 4.4 or later (tested on 4.4 to 5.3).
+
+- The page layouts of the player and the editor (every question type, the feedback, the results screen and the question editor) now come from Moodle templates instead of being built inside the JavaScript. Themes can override them, and they look and work as before.
+- Fill in the Blank passages are always shown as plain text.
+- Card Select fields in the question editor are now linked to their labels for screen readers.
+- Nothing to do after upgrading.
+
 ## 1.0.148 - 2026-12-21
 
 Changes for the Moodle Plugins directory review (MMRT-368). Requires Moodle 4.4 or later (tested on 4.4 to 5.3).

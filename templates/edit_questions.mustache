@@ -1,0 +1,244 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/edit_questions
+
+    The question editor: one form for each question, by question type.
+
+    Context variables required for this template:
+    * questions - list of index, number, type, typelabel, question and one block named after the type, qindex (repeats index for the blocks); overall holds the text and placeholder of the overall feedback
+    * mcq - options: index, letter, text, explanation and correct
+    * cardselect - cards: index, icon (a fixed inline SVG icon), icons to choose from, label, description, explanation, placeholder and correct
+    * matching - pairs: index, number, left and right
+    * ordering - items: index, number and text
+    * columnsort - columna, columnb and items: index, number, text, ina and inb
+    * categorysort - categories: index, number and name; items: index, number, text and choices
+    * flashcards - cards: index, number, front and back
+    * truefalse - statements: index, number, text, istrue and explanation
+    * fillinblank - text, blanks: index, number and answer; distractors
+
+    Example context (json):
+    {
+        "questions": [
+            {
+                "index": 0,
+                "qindex": 0,
+                "number": 1,
+                "type": "mcq",
+                "typelabel": "Multiple choice",
+                "question": "What do you wear first?",
+                "mcq": {
+                    "options": [
+                        {
+                            "index": 0,
+                            "letter": "A",
+                            "text": "Ear muffs",
+                            "explanation": "Noise is the first risk.",
+                            "correct": true
+                        }
+                    ]
+                },
+                "overall": false
+            },
+            {
+                "index": 1,
+                "qindex": 1,
+                "number": 2,
+                "type": "ordering",
+                "typelabel": "Ordering",
+                "question": "Put the steps in order.",
+                "ordering": {
+                    "items": [
+                        {
+                            "index": 0,
+                            "number": 1,
+                            "text": "Stop the machine"
+                        }
+                    ]
+                },
+                "overall": {
+                    "text": "Stop first.",
+                    "placeholder": "Explanation"
+                }
+            }
+        ]
+    }
+}}
+{{#questions}}
+<div class="va-edit-question" data-index="{{index}}" data-type="{{type}}">
+    <div class="va-edit-question-header">
+        <span>{{#str}}js_questionn, mod_aivideoactivity, {{number}}{{/str}}</span>
+        <div class="va-edit-question-header-right">
+            <span class="va-edit-type-badge va-edit-type-{{type}}">{{typelabel}}</span>
+            <button class="va-delete-question-btn" data-index="{{index}}" title="{{#str}}js_removethisquestion, mod_aivideoactivity{{/str}}" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> {{#str}}js_remove, mod_aivideoactivity{{/str}}</button>
+        </div>
+    </div>
+    <textarea class="va-edit-question-text" rows="3">{{question}}</textarea>
+    {{#mcq}}
+    {{#options}}
+    <div class="va-edit-option" data-optindex="{{index}}">
+        <label class="va-edit-option-label"><input type="radio" name="va-correct-{{qindex}}" value="{{index}}"{{#correct}} checked{{/correct}}> <span class="va-option-letter">{{letter}}</span></label>
+        <input type="text" class="va-edit-option-text" value="{{text}}" placeholder="{{#str}}js_optionx, mod_aivideoactivity, {{letter}}{{/str}}">
+        <textarea class="va-edit-explanation-text" rows="2" placeholder="{{#str}}js_explanationforx, mod_aivideoactivity, {{letter}}{{/str}}">{{explanation}}</textarea>
+    </div>
+    {{/options}}
+    {{/mcq}}
+    {{#cardselect}}
+    {{#cards}}
+    <div class="va-edit-option va-edit-card-option" data-optindex="{{index}}">
+        <div class="va-edit-card-header-row">
+            <label class="va-edit-option-label"><input type="radio" name="va-correct-{{qindex}}" value="{{index}}"{{#correct}} checked{{/correct}}> <span class="va-option-letter">{{{icon}}}</span></label>
+            {{#correct}}<span class="va-edit-card-correct-badge va-edit-card-correct-badge--active">{{#str}}js_correctanswer, mod_aivideoactivity{{/str}}</span>{{/correct}}
+            {{^correct}}<span class="va-edit-card-correct-badge">{{#str}}js_incorrectoption, mod_aivideoactivity{{/str}}</span>{{/correct}}
+        </div>
+        <div class="va-edit-card-field-row">
+            <label class="va-edit-card-field-label" for="va-card-label-{{qindex}}-{{index}}">{{#str}}js_label, mod_aivideoactivity{{/str}}</label>
+            <input type="text" class="va-edit-card-label" id="va-card-label-{{qindex}}-{{index}}" value="{{label}}" placeholder="{{#str}}js_cardlabel, mod_aivideoactivity{{/str}}">
+        </div>
+        <div class="va-edit-card-field-row">
+            <label class="va-edit-card-field-label" for="va-card-desc-{{qindex}}-{{index}}">{{#str}}js_description, mod_aivideoactivity{{/str}}</label>
+            <input type="text" class="va-edit-card-desc" id="va-card-desc-{{qindex}}-{{index}}" value="{{description}}" placeholder="{{#str}}js_carddescription, mod_aivideoactivity{{/str}}">
+        </div>
+        <div class="va-edit-card-icon-row">
+            <label class="va-edit-icon-label" for="va-card-icon-{{qindex}}-{{index}}">{{#str}}js_icon, mod_aivideoactivity{{/str}}</label>
+            <select class="va-edit-card-icon" id="va-card-icon-{{qindex}}-{{index}}">
+                {{#icons}}<option value="{{name}}"{{#selected}} selected{{/selected}}>{{iconlabel}}</option>{{/icons}}
+            </select>
+            <span class="va-edit-icon-preview">{{{icon}}}</span>
+        </div>
+        <div class="va-edit-card-expl-row">
+            <label class="va-edit-icon-label" for="va-card-expl-{{qindex}}-{{index}}">{{#str}}js_percardfeedback, mod_aivideoactivity{{/str}}</label>
+            <textarea class="va-edit-card-expl" id="va-card-expl-{{qindex}}-{{index}}" rows="2" placeholder="{{placeholder}}">{{explanation}}</textarea>
+        </div>
+    </div>
+    {{/cards}}
+    {{/cardselect}}
+    {{#matching}}
+    <div class="va-edit-matching-section">
+        <div class="va-edit-section-label">{{#str}}js_pairsleftright, mod_aivideoactivity{{/str}}</div>
+        {{#pairs}}
+        <div class="va-edit-pair" data-pairindex="{{index}}">
+            <input type="text" class="va-edit-pair-left" value="{{left}}" placeholder="{{#str}}js_termn, mod_aivideoactivity, {{number}}{{/str}}">
+            <span class="va-edit-pair-arrow">&rarr;</span>
+            <input type="text" class="va-edit-pair-right" value="{{right}}" placeholder="{{#str}}js_matchn, mod_aivideoactivity, {{number}}{{/str}}">
+        </div>
+        {{/pairs}}
+    </div>
+    {{/matching}}
+    {{#ordering}}
+    <div class="va-edit-ordering-section">
+        <div class="va-edit-section-label">{{#str}}js_itemsinorder, mod_aivideoactivity{{/str}}</div>
+        {{#items}}
+        <div class="va-edit-order-item" data-orderindex="{{index}}">
+            <span class="va-edit-order-num">{{number}}.</span>
+            <input type="text" class="va-edit-order-text" value="{{text}}" placeholder="{{#str}}js_stepn, mod_aivideoactivity, {{number}}{{/str}}">
+        </div>
+        {{/items}}
+    </div>
+    {{/ordering}}
+    {{#columnsort}}
+    <div class="va-edit-columnsort-section">
+        <div class="va-edit-section-label">{{#str}}js_columnnames, mod_aivideoactivity{{/str}}</div>
+        <div class="va-edit-col-headers">
+            <input type="text" class="va-edit-col-a-name" value="{{columna}}" placeholder="{{#str}}js_columnaname, mod_aivideoactivity{{/str}}">
+            <input type="text" class="va-edit-col-b-name" value="{{columnb}}" placeholder="{{#str}}js_columnbname, mod_aivideoactivity{{/str}}">
+        </div>
+        <div class="va-edit-section-label">{{#str}}js_itemscolumn, mod_aivideoactivity{{/str}}</div>
+        {{#items}}
+        <div class="va-edit-colsort-item" data-csindex="{{index}}">
+            <input type="text" class="va-edit-colsort-text" value="{{text}}" placeholder="{{#str}}js_itemn, mod_aivideoactivity, {{number}}{{/str}}">
+            <label class="va-edit-col-radio"><input type="radio" name="va-col-{{qindex}}-{{index}}" value="A"{{#ina}} checked{{/ina}}> A</label>
+            <label class="va-edit-col-radio"><input type="radio" name="va-col-{{qindex}}-{{index}}" value="B"{{#inb}} checked{{/inb}}> B</label>
+        </div>
+        {{/items}}
+    </div>
+    {{/columnsort}}
+    {{#categorysort}}
+    <div class="va-edit-categorysort-section">
+        <div class="va-edit-section-label">{{#str}}js_categorynames, mod_aivideoactivity{{/str}}</div>
+        <div class="va-edit-cat-names">
+            {{#categories}}<input type="text" class="va-edit-cat-name" data-catindex="{{index}}" value="{{name}}" placeholder="{{#str}}js_categoryn, mod_aivideoactivity, {{number}}{{/str}}">{{/categories}}
+        </div>
+        <div class="va-edit-section-label">{{#str}}js_itemscategory, mod_aivideoactivity{{/str}}</div>
+        {{#items}}
+        <div class="va-edit-catsort-item" data-catsortindex="{{index}}">
+            <input type="text" class="va-edit-catsort-text" value="{{text}}" placeholder="{{#str}}js_itemn, mod_aivideoactivity, {{number}}{{/str}}">
+            <select class="va-edit-catsort-select" data-itemindex="{{index}}">
+                {{#choices}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{name}}</option>{{/choices}}
+            </select>
+        </div>
+        {{/items}}
+    </div>
+    {{/categorysort}}
+    {{#flashcards}}
+    <div class="va-edit-flashcards-section">
+        <div class="va-edit-section-label">{{#str}}js_cardsfrontback, mod_aivideoactivity{{/str}}</div>
+        {{#cards}}
+        <div class="va-edit-flashcard-row" data-fcindex="{{index}}">
+            <span class="va-edit-order-num">{{number}}.</span>
+            <div class="va-edit-flashcard-fields">
+                <textarea class="va-edit-fc-front" rows="2" placeholder="{{#str}}js_frontn, mod_aivideoactivity, {{number}}{{/str}}">{{front}}</textarea>
+                <textarea class="va-edit-fc-back" rows="2" placeholder="{{#str}}js_backn, mod_aivideoactivity, {{number}}{{/str}}">{{back}}</textarea>
+            </div>
+        </div>
+        {{/cards}}
+    </div>
+    {{/flashcards}}
+    {{#truefalse}}
+    <div class="va-edit-tfs-section">
+        <div class="va-edit-section-label">{{#str}}js_statementshelp, mod_aivideoactivity{{/str}}</div>
+        {{#statements}}
+        <div class="va-edit-tfs-row" data-tfsindex="{{index}}">
+            <span class="va-edit-order-num">{{number}}.</span>
+            <div class="va-edit-tfs-fields">
+                <textarea class="va-edit-tfs-text" rows="2" placeholder="{{#str}}js_statementn, mod_aivideoactivity, {{number}}{{/str}}">{{text}}</textarea>
+                <div class="va-edit-tfs-tf">
+                    <label class="va-edit-tfs-radio"><input type="radio" name="va-tfs-{{qindex}}-{{index}}" value="true"{{#istrue}} checked{{/istrue}}> {{#str}}js_true, mod_aivideoactivity{{/str}}</label>
+                    <label class="va-edit-tfs-radio"><input type="radio" name="va-tfs-{{qindex}}-{{index}}" value="false"{{^istrue}} checked{{/istrue}}> {{#str}}js_false, mod_aivideoactivity{{/str}}</label>
+                </div>
+                <textarea class="va-edit-tfs-expl" rows="2" placeholder="{{#str}}js_explanationstatementn, mod_aivideoactivity, {{number}}{{/str}}">{{explanation}}</textarea>
+            </div>
+        </div>
+        {{/statements}}
+    </div>
+    {{/truefalse}}
+    {{#fillinblank}}
+    <div class="va-edit-fib-section">
+        <div class="va-edit-section-label">{{#str}}js_passagehelp, mod_aivideoactivity{{/str}}</div>
+        <textarea class="va-edit-fib-passage" rows="4" placeholder="{{#str}}js_passageexample, mod_aivideoactivity{{/str}}">{{text}}</textarea>
+    </div>
+    {{#hasblanks}}
+    <div class="va-edit-fib-answers-section">
+        <div class="va-edit-section-label">{{#str}}js_blankanswers, mod_aivideoactivity{{/str}}</div>
+        {{#blanks}}
+        <div class="va-edit-fib-blank-row">
+            <span class="va-edit-order-num">{{#str}}js_blankn, mod_aivideoactivity, {{number}}{{/str}}</span>
+            <input type="text" class="va-edit-fib-answer" data-blank-idx="{{index}}" value="{{answer}}" placeholder="{{#str}}js_blankanswern, mod_aivideoactivity, {{number}}{{/str}}">
+        </div>
+        {{/blanks}}
+    </div>
+    {{/hasblanks}}
+    <div class="va-edit-fib-distractors-section">
+        <div class="va-edit-section-label">{{#str}}js_distractors, mod_aivideoactivity{{/str}}</div>
+        <input type="text" class="va-edit-fib-distractors" value="{{distractors}}" placeholder="{{#str}}js_distractorsexample, mod_aivideoactivity{{/str}}">
+    </div>
+    {{/fillinblank}}
+    {{#overall}}
+    <div class="va-edit-option"><textarea class="va-edit-explanation-text" rows="2" placeholder="{{placeholder}}">{{text}}</textarea></div>
+    {{/overall}}
+</div>
+{{/questions}}

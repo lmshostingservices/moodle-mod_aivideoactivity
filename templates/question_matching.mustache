@@ -1,0 +1,104 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aivideoactivity/question_matching
+
+    Matching question: terms on the left, definitions on the right.
+
+    Context variables required for this template:
+    * termselected - whether a term is selected, so its match is next
+    * terms - list of index, text, number, color (when paired), plain (when not paired), matched, wrong and active
+    * definitions - the same for the definitions, with pairindex
+    * progress - n and total while some pairs are made, or false
+    * cancheck - whether to show the check button
+
+    Example context (json):
+    {
+        "termselected": false,
+        "terms": [
+            {
+                "matched": false,
+                "wrong": false,
+                "active": false,
+                "color": "",
+                "number": 1,
+                "plain": true,
+                "text": "Hazard",
+                "index": 0
+            }
+        ],
+        "definitions": [
+            {
+                "matched": false,
+                "wrong": false,
+                "active": false,
+                "color": "",
+                "number": 1,
+                "plain": false,
+                "text": "Something that can cause harm",
+                "index": 0,
+                "pairindex": 0
+            }
+        ],
+        "progress": {
+            "n": 1,
+            "total": 4
+        },
+        "cancheck": false
+    }
+}}
+<div class="va-matching-container">
+    <div class="va-matching-steps">
+        {{^termselected}}
+        <div class="va-match-step va-match-step-active"><span class="va-match-step-num">1</span><span class="va-match-step-text">{{#str}}js_match_step1, mod_aivideoactivity{{/str}}</span></div>
+        <div class="va-match-step-arrow">&#8594;</div>
+        <div class="va-match-step"><span class="va-match-step-num">2</span><span class="va-match-step-text">{{#str}}js_match_step2, mod_aivideoactivity{{/str}}</span></div>
+        {{/termselected}}
+        {{#termselected}}
+        <div class="va-match-step"><span class="va-match-step-num va-match-step-done">&#10003;</span><span class="va-match-step-text">{{#str}}js_match_termselected, mod_aivideoactivity{{/str}}</span></div>
+        <div class="va-match-step-arrow va-match-step-arrow-active">&#8594;</div>
+        <div class="va-match-step va-match-step-active"><span class="va-match-step-num">2</span><span class="va-match-step-text">{{#str}}js_match_step2now, mod_aivideoactivity{{/str}}</span></div>
+        {{/termselected}}
+    </div>
+    <div class="va-matching-cols">
+        <div class="va-matching-col">
+            <div class="va-matching-col-header"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> {{#str}}js_terms, mod_aivideoactivity{{/str}} <span style="font-size:0.75em;font-weight:400;opacity:0.7;">{{#str}}js_taptoselect, mod_aivideoactivity{{/str}}</span></div>
+            {{#terms}}
+            <div class="va-match-item va-match-left-card{{#matched}} va-match-matched{{/matched}}{{#wrong}} va-match-wrong{{/wrong}}{{#active}} va-match-selected{{/active}}" data-left-idx="{{index}}"{{#color}} style="border-color:{{color}};background:{{color}}1a;"{{/color}}>
+                {{#matched}}<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M5 13l4 4L19 7"/></svg>{{/matched}}
+                {{#wrong}}<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M6 18L18 6M6 6l12 12"/></svg>{{/wrong}}
+                {{#color}}<span class="va-match-pair-badge" style="background:{{color}}">{{number}}</span>{{/color}}
+                {{#plain}}<span class="va-match-num-badge">{{number}}</span>{{/plain}}
+                <span class="va-match-card-text">{{text}}</span>
+            </div>
+            {{/terms}}
+        </div>
+        <div class="va-matching-col">
+            <div class="va-matching-col-header"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> {{#str}}js_definitions, mod_aivideoactivity{{/str}} <span style="font-size:0.75em;font-weight:400;opacity:0.7;">{{#str}}js_taptomatch, mod_aivideoactivity{{/str}}</span></div>
+            {{#definitions}}
+            <div class="va-match-item va-match-right-card{{#matched}} va-match-matched{{/matched}}{{#wrong}} va-match-wrong{{/wrong}}{{#active}} va-match-available{{/active}}" data-right-idx="{{index}}" data-pair-index="{{pairindex}}"{{#color}} style="border-color:{{color}};background:{{color}}1a;"{{/color}}>
+                {{#matched}}<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M5 13l4 4L19 7"/></svg>{{/matched}}
+                {{#wrong}}<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M6 18L18 6M6 6l12 12"/></svg>{{/wrong}}
+                {{#color}}<span class="va-match-pair-badge" style="background:{{color}}">{{number}}</span>{{/color}}
+                <span class="va-match-card-text">{{text}}</span>
+            </div>
+            {{/definitions}}
+        </div>
+    </div>
+    {{#progress}}<div class="va-matching-progress">{{#str}}js_matchedcount, mod_aivideoactivity, {"n": "{{n}}", "total": "{{total}}"}{{/str}}</div>{{/progress}}
+    {{#cancheck}}<button type="button" class="va-btn va-btn-primary va-match-submit-btn" id="va-match-submit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> {{#str}}js_checkmatches, mod_aivideoactivity{{/str}}</button>{{/cancheck}}
+</div>

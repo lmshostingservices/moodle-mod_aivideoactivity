@@ -22,7 +22,9 @@
  */
 
 /* global YT */
-define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Ajax, Str, Notification) {
+define([
+    'jquery', 'core/ajax', 'core/str', 'core/notification', 'core/templates', 'core/prefetch'
+], function($, Ajax, Str, Notification, Templates, Prefetch) {
     'use strict';
 
     // Industry and sector names. The English name is sent to the AI service; the
@@ -143,26 +145,46 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
         return text.split('{$a}').join(String(a));
     }
 
+    // Templates of the question types and their results, loaded before they are needed.
+    var QUESTION_TEMPLATES = [
+        'feedback', 'question_message', 'question_mcq', 'question_cardselect', 'question_matching', 'question_ordering',
+        'question_columnsort', 'question_categorysort', 'question_flashcards', 'question_truefalse', 'question_fillinblank',
+        'chapter_stamp', 'play_label', 'results'
+    ];
+
+    // Counts what was drawn in each element, so that a template that arrives late never replaces newer content.
+    var renderTokens = new WeakMap();
+
     /**
-     * Escape text for use in HTML text or a quoted attribute.
+     * Replace the content of an element with a template of this plugin.
      *
-     * @param {String} text
-     * @returns {String}
+     * @param {Element} el the element
+     * @param {String} name template name without the component
+     * @param {Object} context template context
+     * @param {Function} drawn called once the content is on the page (not when newer content replaced it)
      */
-    function esc(text) {
-        return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    function renderInto(el, name, context, drawn) {
+        var token = (renderTokens.get(el) || 0) + 1;
+        renderTokens.set(el, token);
+        Templates.render('mod_aivideoactivity/' + name, context).then(function(html, js) {
+            if (renderTokens.get(el) === token) {
+                Templates.replaceNodeContents(el, html, js);
+                if (drawn) {
+                    drawn();
+                }
+            }
+            return html;
+        }).catch(Notification.exception);
     }
 
     /**
-     * A language string, escaped for HTML.
+     * Empty an element, and drop any template still on its way to it.
      *
-     * @param {String} key String key
-     * @param {*} a Optional placeholder value(s)
-     * @returns {String}
+     * @param {Element} el the element
      */
-    function sh(key, a) {
-        return esc(s(key, a));
+    function clearInto(el) {
+        renderTokens.set(el, (renderTokens.get(el) || 0) + 1);
+        el.replaceChildren();
     }
 
     /**
@@ -435,14 +457,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
             // ==========================================
             // UTILITY FUNCTIONS
             // ==========================================
-
-            /**
-             *
-             * @param {*} text
-             */
-            function escapeHtml(text) {
-                return esc(text === undefined || text === null ? '' : text);
-            }
 
             /**
              *
@@ -914,9 +928,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
             // student wants to retake — we re-target the button to handleStartAttempt by
             // changing its id to 'va-start-quiz-btn' so a fresh attempt is created instead of
             // re-opening the now-closed in-progress attempt.
-            var VA_PLAY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24' +
-                ' 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                ' stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
 
             /**
              *
@@ -949,7 +960,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 var label = useRetakeLabel
                     ? (config.retakeQuizLabel || s('js_retakequiz'))
                     : (config.startQuizLabel || s('js_startquiz'));
-                btn.innerHTML = VA_PLAY_SVG + ' ' + escapeHtml(label);
+                renderInto(btn, 'play_label', {label: label});
             }
 
             // ==========================================
@@ -1034,17 +1045,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 var previewContainer = document.getElementById('va-youtube-preview');
 
                 if (videoId) {
-                    // eslint-disable-next-line max-len
-                    previewContainer.innerHTML = '<iframe width="100%" height="315" src="https://www.youtube.com/embed/' + videoId + '" frameborder="0" allowfullscreen></iframe>';
+                    renderInto(previewContainer, 'youtube_preview', {videoid: videoId});
                     previewContainer.style.display = 'block';
                     $('#va-youtube-url').removeClass('va-input-error').addClass('va-input-valid');
                 } else if (url.trim().length > 0) {
-                    previewContainer.innerHTML = '<p style="color:#ef4444;">' + escapeHtml(s('js_invalidyoutube')) + '</p>';
+                    renderInto(previewContainer, 'youtube_preview', {videoid: ''});
                     previewContainer.style.display = 'block';
                     $('#va-youtube-url').addClass('va-input-error').removeClass('va-input-valid');
                 } else {
                     previewContainer.style.display = 'none';
-                    previewContainer.innerHTML = '';
+                    clearInto(previewContainer);
                     $('#va-youtube-url').removeClass('va-input-error va-input-valid');
                 }
                 updateGenerateButtonState();
@@ -1220,11 +1230,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
 
                 var transcriptCostSpan = transcriptCostInfo ? transcriptCostInfo.querySelector('span') : null;
                 if (transcriptCostSpan && wordCount > 0 && ownPart) {
-                    transcriptCostSpan.innerHTML = escapeHtml(s('js_nwords', wordCount)) + ' &mdash; ' + (cost === 0
-                        ? escapeHtml(byokString('nocredits')) : escapeHtml(s('js_ncredits', cost)));
+                    transcriptCostSpan.textContent = s('js_nwords', wordCount) + ' \u2014 ' +
+                        (cost === 0 ? byokString('nocredits') : s('js_ncredits', cost));
                 } else if (transcriptCostSpan && wordCount > 0) {
-                    transcriptCostSpan.innerHTML = escapeHtml(s(voiceoverOn ? 'js_costdescvoice' : 'js_costdesc',
-                        {words: wordCount, cost: cost}));
+                    transcriptCostSpan.textContent = s(voiceoverOn ? 'js_costdescvoice' : 'js_costdesc',
+                        {words: wordCount, cost: cost});
                 }
 
                 if (transcriptCostInfo) {
@@ -1693,8 +1703,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 if (!container) {
                     return;
                 }
-                container.innerHTML = '';
-
                 var letters = ['A', 'B', 'C', 'D'];
                 var typeLabels = {
                     'mcq': s('js_type_mcq'),
@@ -1705,373 +1713,171 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     'categorysort': s('js_type_categorysort'),
                     'fillinblank': s('js_type_fillinblank')
                 };
+                var iconNames = ['shield', 'book', 'lightbulb', 'gear', 'heart', 'star', 'check', 'warning', 'clock',
+                    'target', 'users', 'tool', 'flag', 'eye', 'lock'];
 
-                // eslint-disable-next-line complexity
-                quizData.forEach(function(q, qIdx) {
-                    var qDiv = document.createElement('div');
-                    qDiv.className = 'va-edit-question';
-                    qDiv.setAttribute('data-index', qIdx);
-                    qDiv.setAttribute('data-type', q.type || 'mcq');
+                /**
+                 * List items with their index and number, for the template.
+                 *
+                 * @param {Array} list items
+                 * @param {Function} fields returns the template fields of an item
+                 * @returns {Array}
+                 */
+                function rows(list, fields) {
+                    return (list || []).map(function(item, idx) {
+                        return Object.assign({index: idx, number: idx + 1}, fields(item || {}, idx));
+                    });
+                }
 
-                    var qtype = q.type || 'mcq';
-                    var typeBadge = typeLabels[qtype] || qtype;
-                    var html = '<div class="va-edit-question-header">';
-                    html += '<span>' + sh('js_questionn', qIdx + 1) + '</span>';
-                    html += '<div class="va-edit-question-header-right">';
-                    html += '<span class="va-edit-type-badge va-edit-type-' + qtype + '">' + escapeHtml(typeBadge) + '</span>';
-                    html += '<button class="va-delete-question-btn" data-index="' + qIdx + '" title="' +
-                        sh('js_removethisquestion') + '" type="button">';
-                    html += '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"' +
-                        ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                        ' stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2' +
-                        ' 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1' +
-                        ' 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
-                    html += ' ' + sh('js_remove') + '</button>';
-                    html += '</div>';
-                    html += '</div>';
-                    html += '<textarea class="va-edit-question-text" rows="3">' + escapeHtml(q.question) + '</textarea>';
-
-                    if (qtype === 'mcq') {
-                        // V1.0.43 FIX-VA-SHUFFLE-EDIT: When shuffle is enabled,
-                        // q.options/explanations are in shuffled order and
-                        // q.correctAnswer is the shuffled index. Editing in shuffled
-                        // order means saves go to the server in shuffled order  -
-                        // the next student sees double-shuffled options with the wrong
-                        // correct answer. De-shuffle to original order using
-                        // shuffledToOriginal so edits always save in canonical order.
-                        var editOptions = q.options ? q.options.slice() : [];
-                        var editExplanations = q.explanations ? q.explanations.slice() : [];
-                        var editCorrect = q.originalCorrectIndex !== undefined
-                            ? q.originalCorrectIndex
-                            : (q.correctAnswer || 0);
-                        if (q.shuffledToOriginal && q.shuffledToOriginal.length === editOptions.length) {
-                            var _dsOpts = new Array(editOptions.length);
-                            var _dsExpls = new Array(editOptions.length);
+                // Template fields of each question type. The block is named after the type.
+                var blocks = {
+                    mcq: function(q) {
+                        // V1.0.43 FIX-VA-SHUFFLE-EDIT: with shuffle on, options and explanations arrive in
+                        // shuffled order. Put them back in the original order, so that saving never stores
+                        // the shuffled one (which would shuffle twice and point at the wrong answer).
+                        var options = q.options ? q.options.slice() : [];
+                        var explanations = q.explanations ? q.explanations.slice() : [];
+                        var correct = q.originalCorrectIndex !== undefined ? q.originalCorrectIndex : (q.correctAnswer || 0);
+                        if (q.shuffledToOriginal && q.shuffledToOriginal.length === options.length) {
+                            var shuffledOptions = options.slice();
+                            var shuffledExplanations = explanations.slice();
                             q.shuffledToOriginal.forEach(function(origIdx, shuffIdx) {
-                                _dsOpts[origIdx] = editOptions[shuffIdx] || '';
-                                _dsExpls[origIdx] = editExplanations[shuffIdx] || '';
+                                options[origIdx] = shuffledOptions[shuffIdx] || '';
+                                explanations[origIdx] = shuffledExplanations[shuffIdx] || '';
                             });
-                            editOptions = _dsOpts;
-                            editExplanations = _dsExpls;
                         }
-
-                        for (var i = 0; i < 4; i++) {
-                            var optionText = editOptions[i] || '';
-                            var explanationText = editExplanations[i] || '';
-                            var isCorrect = (editCorrect === i);
-
-                            html += '<div class="va-edit-option" data-optindex="' + i + '">';
-                            html += '<label class="va-edit-option-label">';
-                            html += '<input type="radio" name="va-correct-' + qIdx + '" value="' + i + '"' +
-                                (isCorrect ? ' checked' : '') + '>';
-                            html += ' <span class="va-option-letter">' + letters[i] + '</span>';
-                            html += '</label>';
-                            html += '<input type="text" class="va-edit-option-text" value="' + escapeHtml(optionText) +
-                                '" placeholder="' + sh('js_optionx', letters[i]) + '">';
-                            html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' +
-                                sh('js_explanationforx', letters[i]) + '">' + escapeHtml(explanationText) + '</textarea>';
-                            html += '</div>';
-                        }
-                    } else if (qtype === 'cardselect') {
-                        var cards = q.cards || [];
-                        var correctIdx = q.correctIndex !== undefined ? q.correctIndex : 0;
-                        // FIX-VA-EDIT-ICON-PICKER: Add icon selector per card so teachers can change icons.
-                        // Previously icons were shown as read-only SVG with no way to edit them.
-                        var vaIconNames = ['shield', 'book', 'lightbulb', 'gear', 'heart', 'star', 'check', 'warning', 'clock',
-                            'target', 'users', 'tool', 'flag', 'eye', 'lock'];
-                        var vaIconLabels = {};
-                        vaIconNames.forEach(function(iconName) {
-                            vaIconLabels[iconName] = s('js_icon_' + iconName);
-                        });
-                        // FIX-VA-CARDSELECT-PERCARD-EDITOR (v1.0.116): per-card explanations
-                        // were generated by the AI under v1.0.110+ but were invisible in the
-                        // editor and silently dropped on Save (saveEdits never collected them).
-                        // Now: render one textarea per card bound to q.explanations[ci] so the
-                        // teacher can see and edit each per-card feedback message; saveEdits
-                        // persists the array. Legacy questions with no q.explanations[] render
-                        // empty per-card boxes the teacher can fill in.
-                        var perCardExpls = Array.isArray(q.explanations) ? q.explanations : [];
-                        for (var ci = 0; ci < cards.length; ci++) {
-                            var card = cards[ci];
-                            var isCardCorrect = (ci === correctIdx);
-                            var currentIcon = card.icon || 'star';
-                            var perCardExpl = perCardExpls[ci] || '';
-                            var perCardPh = isCardCorrect
-                                ? s('js_cardfeedbackcorrect')
-                                : s('js_cardfeedbackincorrect');
-
-                            // FIX-VA-CARDSELECT-FIELD-LAYOUT (v1.0.122): Previously the label and
-                            // description inputs were bare <input type="text"> elements placed directly
-                            // inside .va-edit-option with no enclosing structure or CSS rules. Because
-                            // <input> is inline-block by default they sat side-by-side in a cramped row,
-                            // both truncated, with no field labels. Teachers couldn't tell which was which
-                            // and couldn't see full text in either box. Fix: wrap each field in its own
-                            // .va-edit-card-field-row div with a .va-edit-card-field-label so every field
-                            // is clearly labelled and takes up the full available width.
-                            html += '<div class="va-edit-option va-edit-card-option" data-optindex="' + ci + '">';
-                            html += '<div class="va-edit-card-header-row">';
-                            html += '<label class="va-edit-option-label">';
-                            html += '<input type="radio" name="va-correct-' + qIdx + '" value="' + ci + '"' +
-                                (isCardCorrect ? ' checked' : '') + '>';
-                            html += ' <span class="va-option-letter">' + getVAIcon(currentIcon) + '</span>';
-                            html += '</label>';
-                            // eslint-disable-next-line max-len
-                            html += '<span class="va-edit-card-correct-badge' + (isCardCorrect ? ' va-edit-card-correct-badge--active' : '') + '">' + sh(isCardCorrect ? 'js_correctanswer' : 'js_incorrectoption') + '</span>';
-                            html += '</div>';
-                            html += '<div class="va-edit-card-field-row">';
-                            html += '<label class="va-edit-card-field-label">' + sh('js_label') + '</label>';
-                            html += '<input type="text" class="va-edit-card-label" value="' + escapeHtml(card.label || '') +
-                                '" placeholder="' + sh('js_cardlabel') + '">';
-                            html += '</div>';
-                            html += '<div class="va-edit-card-field-row">';
-                            html += '<label class="va-edit-card-field-label">' + sh('js_description') + '</label>';
-                            // eslint-disable-next-line max-len
-                            html += '<input type="text" class="va-edit-card-desc" value="' + escapeHtml(card.description || '') + '" placeholder="' + sh('js_carddescription') + '">';
-                            html += '</div>';
-                            html += '<div class="va-edit-card-icon-row">';
-                            html += '<label class="va-edit-icon-label">' + sh('js_icon') + '</label>';
-                            html += '<select class="va-edit-card-icon">';
-                            // eslint-disable-next-line no-loop-func
-                            vaIconNames.forEach(function(iname) {
-                                html += '<option value="' + iname + '"' + (iname === currentIcon ? ' selected' : '') + '>' +
-                                    escapeHtml(vaIconLabels[iname] || iname) + '</option>';
-                            });
-                            html += '</select>';
-                            html += '<span class="va-edit-icon-preview">' + getVAIcon(currentIcon) + '</span>';
-                            html += '</div>';
-                            html += '<div class="va-edit-card-expl-row">';
-                            html += '<label class="va-edit-icon-label">' + sh('js_percardfeedback') + '</label>';
-                            html += '<textarea class="va-edit-card-expl" rows="2" placeholder="' + escapeHtml(perCardPh) + '">' +
-                                escapeHtml(perCardExpl) + '</textarea>';
-                            html += '</div>';
-                            html += '</div>';
-                        }
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' +
-                            sh('js_overallcardfeedback') + '">' + escapeHtml(q.explanation || '') +
-                                '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'matching') {
-                        var pairs = q.pairs || [];
-                        html += '<div class="va-edit-matching-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_pairsleftright') + '</div>';
-                        for (var mi = 0; mi < pairs.length; mi++) {
-                            html += '<div class="va-edit-pair" data-pairindex="' + mi + '">';
-                            html += '<input type="text" class="va-edit-pair-left" value="' +
-                                escapeHtml(pairs[mi].left || pairs[mi].term || '') +
-                                    '" placeholder="' + sh('js_termn', mi + 1) + '">';
-                            html += '<span class="va-edit-pair-arrow">&rarr;</span>';
-                            html += '<input type="text" class="va-edit-pair-right" value="' +
-                                escapeHtml(pairs[mi].right || pairs[mi].definition || '') + '" placeholder="' +
-                                    sh('js_matchn', mi + 1) + '">';
-                            html += '</div>';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' + sh('js_explanation') + '">' +
-                            escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'ordering') {
-                        var items = q.items || [];
-                        html += '<div class="va-edit-ordering-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_itemsinorder') + '</div>';
-                        for (var oi = 0; oi < items.length; oi++) {
-                            html += '<div class="va-edit-order-item" data-orderindex="' + oi + '">';
-                            html += '<span class="va-edit-order-num">' + (oi + 1) + '.</span>';
-                            html += '<input type="text" class="va-edit-order-text" value="' + escapeHtml(items[oi]) +
-                                '" placeholder="' + sh('js_stepn', oi + 1) + '">';
-                            html += '</div>';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' + sh('js_explanation') + '">' +
-                            escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'columnsort') {
-                        var colA = q.columnA || s('js_columna');
-                        var colB = q.columnB || s('js_columnb');
-                        var csItems = q.items || [];
-                        html += '<div class="va-edit-columnsort-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_columnnames') + '</div>';
-                        html += '<div class="va-edit-col-headers">';
-                        html += '<input type="text" class="va-edit-col-a-name" value="' + escapeHtml(colA) + '" placeholder="' +
-                            sh('js_columnaname') + '">';
-                        html += '<input type="text" class="va-edit-col-b-name" value="' + escapeHtml(colB) + '" placeholder="' +
-                            sh('js_columnbname') + '">';
-                        html += '</div>';
-                        html += '<div class="va-edit-section-label">' + sh('js_itemscolumn') + '</div>';
-                        for (var ci2 = 0; ci2 < csItems.length; ci2++) {
-                            html += '<div class="va-edit-colsort-item" data-csindex="' + ci2 + '">';
-                            html += '<input type="text" class="va-edit-colsort-text" value="' +
-                                escapeHtml(csItems[ci2].text || '') + '" placeholder="' + sh('js_itemn', ci2 + 1) + '">';
-                            html += '<label class="va-edit-col-radio"><input type="radio" name="va-col-' + qIdx + '-' + ci2 +
-                                '" value="A"' + (csItems[ci2].column === 'A' ? ' checked' : '') + '> A</label>';
-                            html += '<label class="va-edit-col-radio"><input type="radio" name="va-col-' + qIdx + '-' + ci2 +
-                                '" value="B"' + (csItems[ci2].column === 'B' ? ' checked' : '') + '> B</label>';
-                            html += '</div>';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' + sh('js_explanation') + '">' +
-                            escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'categorysort') {
-                        var cats = q.categories || [];
-                        var catItems = q.items || [];
-                        html += '<div class="va-edit-categorysort-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_categorynames') + '</div>';
-                        html += '<div class="va-edit-cat-names">';
-                        for (var cn = 0; cn < cats.length; cn++) {
-                            html += '<input type="text" class="va-edit-cat-name" data-catindex="' + cn + '" value="' +
-                                escapeHtml(cats[cn]) + '" placeholder="' + sh('js_categoryn', cn + 1) + '">';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-section-label">' + sh('js_itemscategory') + '</div>';
-                        for (var csi = 0; csi < catItems.length; csi++) {
-                            html += '<div class="va-edit-catsort-item" data-catsortindex="' + csi + '">';
-                            html += '<input type="text" class="va-edit-catsort-text" value="' +
-                                escapeHtml(catItems[csi].text || '') + '" placeholder="' + sh('js_itemn', csi + 1) + '">';
-                            html += '<select class="va-edit-catsort-select" data-itemindex="' + csi + '">';
-                            // FIX-VA-CATSORT-EDIT-NORMALIZE (v1.0.105): The AI generates `item.category` as the STRING
-                            // CATEGORY NAME ("Mammals"), not as a numeric index. The previous strict equality
-                            // `catItems[csi].category === catOpt` only matched number === number, so the dropdown
-                            // never pre-selected the right option for ANY item — the browser silently fell back to
-                            // the first <option> (index 0). When the teacher hit Save without touching the dropdown,
-                            // every item was written back as category=0, dumping the entire question into the first
-                            // bucket and corrupting the question. Now matches numeric index, the string form of the
-                            // numeric index, OR the canonical string category name.
-                            var savedCat = catItems[csi].category;
-                            for (var catOpt = 0; catOpt < cats.length; catOpt++) {
-                                var isSelected = savedCat === catOpt
-                                    || savedCat === String(catOpt)
-                                    || savedCat === cats[catOpt];
-                                html += '<option value="' + catOpt + '"' + (isSelected ? ' selected' : '') + '>' +
-                                    escapeHtml(cats[catOpt]) + '</option>';
-                            }
-                            html += '</select>';
-                            html += '</div>';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' + sh('js_explanation') + '">' +
-                            escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'flashcards') {
-                        // BUG-VA-FLASHCARD-EDIT (v1.0.105): Flashcards previously had no edit form below the question
-                        // textarea, so teachers could change the (often empty) stem but never the actual front/back text
-                        // of the cards or the overall explanation. Now renders one row per card (front + back inputs)
-                        // plus an overall explanation textarea. Per the AI schema flashcards have no top-level
-                        // "question" field, so the stem is treated as optional in the validator below.
-                        var fcCards = q.cards || [];
-                        html += '<div class="va-edit-flashcards-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_cardsfrontback') + '</div>';
-                        for (var fci = 0; fci < fcCards.length; fci++) {
-                            var fcCard = fcCards[fci] || {};
-                            html += '<div class="va-edit-flashcard-row" data-fcindex="' + fci + '">';
-                            html += '<span class="va-edit-order-num">' + (fci + 1) + '.</span>';
-                            html += '<div class="va-edit-flashcard-fields">';
-                            html += '<textarea class="va-edit-fc-front" rows="2" placeholder="' + sh('js_frontn', fci + 1) +
-                                '">' + escapeHtml(fcCard.front || '') + '</textarea>';
-                            html += '<textarea class="va-edit-fc-back" rows="2" placeholder="' + sh('js_backn', fci + 1) + '">' +
-                                escapeHtml(fcCard.back || '') + '</textarea>';
-                            html += '</div>';
-                            html += '</div>';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' +
-                            sh('js_explanationset') + '">' + escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'truefalseswipe') {
-                        // BUG-VA-TFS-EDIT (v1.0.105): True/False questions previously had no editor for the per-statement
-                        // text, the True/False answer, or the per-statement explanation. The teacher could only retype
-                        // the question stem; the actual statements stayed locked at whatever the AI produced. Now renders
-                        // one row per statement (text input + True/False radio + per-statement explanation textarea)
-                        // plus an overall explanation textarea.
-                        var tfStatements = q.statements || [];
-                        html += '<div class="va-edit-tfs-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_statementshelp') + '</div>';
-                        for (var tsi = 0; tsi < tfStatements.length; tsi++) {
-                            var stmt = tfStatements[tsi] || {};
-                            var stmtTrue = stmt.correct === true || stmt.correct === 'true' || stmt.correct === 1;
-                            html += '<div class="va-edit-tfs-row" data-tfsindex="' + tsi + '">';
-                            html += '<span class="va-edit-order-num">' + (tsi + 1) + '.</span>';
-                            html += '<div class="va-edit-tfs-fields">';
-                            html += '<textarea class="va-edit-tfs-text" rows="2" placeholder="' +
-                                sh('js_statementn', tsi + 1) + '">' +
-                                escapeHtml(stmt.text || '') + '</textarea>';
-                            html += '<div class="va-edit-tfs-tf">';
-                            html += '<label class="va-edit-tfs-radio"><input type="radio" name="va-tfs-' + qIdx + '-' + tsi +
-                                '" value="true"' + (stmtTrue ? ' checked' : '') + '> ' + sh('js_true') + '</label>';
-                            html += '<label class="va-edit-tfs-radio"><input type="radio" name="va-tfs-' + qIdx + '-' + tsi +
-                                '" value="false"' + (!stmtTrue ? ' checked' : '') + '> ' + sh('js_false') + '</label>';
-                            html += '</div>';
-                            html += '<textarea class="va-edit-tfs-expl" rows="2" placeholder="' +
-                                sh('js_explanationstatementn', tsi + 1) + '">' + escapeHtml(stmt.explanation || '') + '</textarea>';
-                            html += '</div>';
-                            html += '</div>';
-                        }
-                        html += '</div>';
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' +
-                            sh('js_overallexplanation') + '">' + escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
-                    } else if (qtype === 'fillinblank') {
-                        // BUG-VA-FIB-EDIT: FIB questions previously had no edit form  -  teachers could only delete them.
-                        // Now renders passage textarea, per-blank answer inputs, and distractors field.
-                        var fibText = q.text || '';
-                        var fibBlanks = q.blanks || [];
-                        var fibDistractors = q.distractors || [];
-                        html += '<div class="va-edit-fib-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_passagehelp') + '</div>';
-                        html += '<textarea class="va-edit-fib-passage" rows="4" placeholder="' +
-                            sh('js_passageexample') + '">' + escapeHtml(fibText) + '</textarea>';
-                        html += '</div>';
-                        if (fibBlanks.length > 0) {
-                            html += '<div class="va-edit-fib-answers-section">';
-                            html += '<div class="va-edit-section-label">' + sh('js_blankanswers') + '</div>';
-                            for (var fbi = 0; fbi < fibBlanks.length; fbi++) {
-                                html += '<div class="va-edit-fib-blank-row">';
-                                html += '<span class="va-edit-order-num">' + sh('js_blankn', fbi + 1) + '</span>';
-                                html += '<input type="text" class="va-edit-fib-answer" data-blank-idx="' + fbi + '" value="' +
-                                    escapeHtml(fibBlanks[fbi].answer || '') +
-                                        '" placeholder="' + sh('js_blankanswern', fbi + 1) + '">';
-                                html += '</div>';
-                            }
-                            html += '</div>';
-                        }
-                        html += '<div class="va-edit-fib-distractors-section">';
-                        html += '<div class="va-edit-section-label">' + sh('js_distractors') + '</div>';
-                        html += '<input type="text" class="va-edit-fib-distractors" value="' +
-                            escapeHtml(fibDistractors.join(', ')) +
-                            '" placeholder="' + sh('js_distractorsexample') + '">';
-                        html += '</div>';
-                        // BUG-VA-FIB-FEEDBACK (v1.0.106): Fill in the Blank previously had no per-question
-                        // feedback/explanation textarea on the Edit screen, so teachers could not author the
-                        // explanatory text shown after the student completes the passage. All other question
-                        // types (mcq, cardselect, categorysort, flashcards, truefalseswipe) already render an
-                        // .va-edit-explanation-text textarea bound to q.explanation; FIB now matches.
-                        html += '<div class="va-edit-option">';
-                        html += '<textarea class="va-edit-explanation-text" rows="2" placeholder="' +
-                            sh('js_explanationpassage') + '">' + escapeHtml(q.explanation || '') + '</textarea>';
-                        html += '</div>';
+                        return {options: rows(letters, function(letter, i) {
+                            return {
+                                letter: letter,
+                                text: options[i] || '',
+                                explanation: explanations[i] || '',
+                                correct: correct === i
+                            };
+                        })};
+                    },
+                    cardselect: function(q) {
+                        var correct = q.correctIndex !== undefined ? q.correctIndex : 0;
+                        // Each card has its own feedback; older questions have none, so their boxes start empty.
+                        var explanations = Array.isArray(q.explanations) ? q.explanations : [];
+                        return {cards: rows(q.cards, function(card, i) {
+                            var icon = card.icon || 'star';
+                            return {
+                                correct: i === correct,
+                                icon: getVAIcon(icon),
+                                icons: iconNames.map(function(name) {
+                                    return {name: name, iconlabel: s('js_icon_' + name), selected: name === icon};
+                                }),
+                                label: card.label || '',
+                                description: card.description || '',
+                                explanation: explanations[i] || '',
+                                placeholder: s(i === correct ? 'js_cardfeedbackcorrect' : 'js_cardfeedbackincorrect')
+                            };
+                        })};
+                    },
+                    matching: function(q) {
+                        return {pairs: rows(q.pairs, function(pair) {
+                            return {left: pair.left || pair.term || '', right: pair.right || pair.definition || ''};
+                        })};
+                    },
+                    ordering: function(q) {
+                        return {items: (q.items || []).map(function(item, i) {
+                            return {index: i, number: i + 1, text: item};
+                        })};
+                    },
+                    columnsort: function(q) {
+                        return {
+                            columna: q.columnA || s('js_columna'),
+                            columnb: q.columnB || s('js_columnb'),
+                            items: rows(q.items, function(item) {
+                                return {text: item.text || '', ina: item.column === 'A', inb: item.column === 'B'};
+                            })
+                        };
+                    },
+                    categorysort: function(q) {
+                        var categories = q.categories || [];
+                        return {
+                            categories: categories.map(function(name, i) {
+                                return {index: i, number: i + 1, name: name};
+                            }),
+                            items: rows(q.items, function(item) {
+                                return {text: item.text || '', choices: categories.map(function(name, i) {
+                                    // FIX-VA-CATSORT-EDIT-NORMALIZE (v1.0.105): the category of an item can be stored
+                                    // as an index, as an index in text form, or as the category's name.
+                                    return {
+                                        value: i,
+                                        name: name,
+                                        selected: item.category === i || item.category === String(i) || item.category === name
+                                    };
+                                })};
+                            })
+                        };
+                    },
+                    flashcards: function(q) {
+                        return {cards: rows(q.cards, function(card) {
+                            return {front: card.front || '', back: card.back || ''};
+                        })};
+                    },
+                    truefalse: function(q) {
+                        return {statements: rows(q.statements, function(statement) {
+                            return {
+                                text: statement.text || '',
+                                istrue: statement.correct === true || statement.correct === 'true' || statement.correct === 1,
+                                explanation: statement.explanation || ''
+                            };
+                        })};
+                    },
+                    fillinblank: function(q) {
+                        return {
+                            text: q.text || '',
+                            hasblanks: (q.blanks || []).length > 0,
+                            blanks: rows(q.blanks, function(blank) {
+                                return {answer: blank.answer || ''};
+                            }),
+                            distractors: (q.distractors || []).join(', ')
+                        };
                     }
+                };
+                // Placeholder of the overall feedback box, for the types that have one.
+                var overall = {
+                    cardselect: 'js_overallcardfeedback',
+                    matching: 'js_explanation',
+                    ordering: 'js_explanation',
+                    columnsort: 'js_explanation',
+                    categorysort: 'js_explanation',
+                    flashcards: 'js_explanationset',
+                    truefalseswipe: 'js_overallexplanation',
+                    fillinblank: 'js_explanationpassage'
+                };
 
-                    qDiv.innerHTML = html;
-                    container.appendChild(qDiv);
-                });
+                renderInto(container, 'edit_questions', {questions: quizData.map(function(q, qIdx) {
+                    var qtype = q.type || 'mcq';
+                    var block = qtype === 'truefalseswipe' ? 'truefalse' : qtype;
+                    var context = {
+                        index: qIdx,
+                        qindex: qIdx,
+                        number: qIdx + 1,
+                        type: qtype,
+                        typelabel: typeLabels[qtype] || qtype,
+                        question: q.question || '',
+                        overall: overall[qtype] ? {text: q.explanation || '', placeholder: s(overall[qtype])} : false
+                    };
+                    if (blocks[block]) {
+                        context[block] = blocks[block](q);
+                    }
+                    return context;
+                })});
 
                 // FIX-VA-EDIT-ICON-PICKER: Live icon preview when teacher changes the icon dropdown.
                 $(container).off('change', '.va-edit-card-icon').on('change', '.va-edit-card-icon', function() {
                     var selected = $(this).val();
                     var preview = $(this).closest('.va-edit-card-icon-row').find('.va-edit-icon-preview');
                     if (preview.length) {
-                        preview.html(getVAIcon(selected));
+                        preview.empty().append(getVAIcon(selected));
                     }
                     // Also update the small icon next to the radio button
                     var optionLetter = $(this).closest('.va-edit-card-option').find('.va-option-letter');
                     if (optionLetter.length) {
-                        optionLetter.html(getVAIcon(selected));
+                        optionLetter.empty().append(getVAIcon(selected));
                     }
                 });
             }
@@ -2082,6 +1888,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
             function saveEdits() {
                 var editedQuestions = [];
                 var hasErrors = false;
+
+                if (!$('#va-edit-questions-container .va-edit-question').length) {
+                    // The forms are still loading; saving now would store an empty quiz.
+                    return;
+                }
 
                 // eslint-disable-next-line complexity, consistent-return
                 $('#va-edit-questions-container .va-edit-question').each(function(idx) {
@@ -2681,7 +2492,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     }
                 }
 
-                var origHtml = $btn.html();
+                var origLabel = $btn.contents().detach();
                 $btn.prop('disabled', true).text(s('js_regenerating'));
 
                 // FIX-VA-REGEN-BATCH (v1.0.89): Replace slow sequential per-question requests
@@ -2746,10 +2557,10 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                     if (summaryEl) {
                                         summaryEl.textContent = s('js_regenerated', total);
                                     }
-                                    $btn.prop('disabled', false).html(origHtml);
+                                    $btn.prop('disabled', false).empty().append(origLabel);
                                 },
                                 function(error) {
-                                    $btn.prop('disabled', false).html(origHtml);
+                                    $btn.prop('disabled', false).empty().append(origLabel);
                                     // eslint-disable-next-line no-alert
                                     alert(s('js_regenfailedretry', error));
                                 }
@@ -2764,7 +2575,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                             if (summaryEl) {
                                 summaryEl.textContent = s('js_regenerated', total);
                             }
-                            $btn.prop('disabled', false).html(origHtml);
+                            $btn.prop('disabled', false).empty().append(origLabel);
                         } else {
                             if (retriesLeft > 0) {
                                 $btn.text(s('js_retrying'));
@@ -2772,7 +2583,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                     doReadyBatch(retriesLeft - 1);
 }, 2000);
                             } else {
-                                $btn.prop('disabled', false).html(origHtml);
+                                $btn.prop('disabled', false).empty().append(origLabel);
                                 // eslint-disable-next-line no-alert
                                 alert(s('js_regenfailedretry', response.error || s('js_unknownerror')));
                             }
@@ -2784,7 +2595,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                 doReadyBatch(retriesLeft - 1);
 }, 2000);
                         } else {
-                            $btn.prop('disabled', false).html(origHtml);
+                            $btn.prop('disabled', false).empty().append(origLabel);
                             // eslint-disable-next-line no-alert
                             alert(s('js_regenconnerror'));
                         }
@@ -2821,7 +2632,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     }
                 }
 
-                var origHtml = $btn.html();
+                var origLabel = $btn.contents().detach();
                 $btn.prop('disabled', true).text(s('js_regenerating'));
 
                 // FIX-VA-REGEN-BATCH (v1.0.89): Same batch fix as handleRegenerate above.
@@ -2883,10 +2694,10 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                             editSummaryEl.textContent = '';
 }, 5000);
                                     }
-                                    $btn.prop('disabled', false).html(origHtml);
+                                    $btn.prop('disabled', false).empty().append(origLabel);
                                 },
                                 function(error) {
-                                    $btn.prop('disabled', false).html(origHtml);
+                                    $btn.prop('disabled', false).empty().append(origLabel);
                                     // eslint-disable-next-line no-alert
                                     alert(s('js_regenfailedretry', error));
                                 }
@@ -2905,7 +2716,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                     editSummaryEl.textContent = '';
 }, 5000);
                             }
-                            $btn.prop('disabled', false).html(origHtml);
+                            $btn.prop('disabled', false).empty().append(origLabel);
                         } else {
                             if (retriesLeft > 0) {
                                 $btn.text(s('js_retrying'));
@@ -2913,7 +2724,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                     doEditBatch(retriesLeft - 1);
 }, 2000);
                             } else {
-                                $btn.prop('disabled', false).html(origHtml);
+                                $btn.prop('disabled', false).empty().append(origLabel);
                                 // eslint-disable-next-line no-alert
                                 alert(s('js_regenfailedretry', response.error || s('js_unknownerror')));
                             }
@@ -2925,7 +2736,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                 doEditBatch(retriesLeft - 1);
 }, 2000);
                         } else {
-                            $btn.prop('disabled', false).html(origHtml);
+                            $btn.prop('disabled', false).empty().append(origLabel);
                             // eslint-disable-next-line no-alert
                             alert(s('js_regenconnerror'));
                         }
@@ -2959,7 +2770,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     }
                 }
 
-                var origHtml = $btn.html();
+                var origLabel = $btn.contents().detach();
                 $btn.prop('disabled', true).text(s('js_regenerating'));
 
                 var singleQuestion = [quizData[qIdx]];
@@ -3001,7 +2812,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                 function(error) {
                                     // eslint-disable-next-line no-alert
                                     alert(s('js_regenfailedx', error));
-                                    $btn.prop('disabled', false).html(origHtml);
+                                    $btn.prop('disabled', false).empty().append(origLabel);
                                 }
                             );
                         } else if (response.ok && response.questions && response.questions.length > 0) {
@@ -3026,7 +2837,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                             } else {
                                 // eslint-disable-next-line no-alert
                                 alert(response.error || s('js_regenfailed'));
-                                $btn.prop('disabled', false).html(origHtml);
+                                $btn.prop('disabled', false).empty().append(origLabel);
                             }
                         }
                     }).fail(function() {
@@ -3038,7 +2849,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                         } else {
                             // eslint-disable-next-line no-alert
                             alert(s('js_requestfailed'));
-                            $btn.prop('disabled', false).html(origHtml);
+                            $btn.prop('disabled', false).empty().append(origLabel);
                         }
                     });
                 }
@@ -3608,10 +3419,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                             stampEl.setAttribute('title', s('js_approxlocation'));
                         }
                         var tildePrefix = isFallbackTs ? '~' : '';
-                        stampEl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"' +
-                            ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                            ' stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16' +
-                            ' 14"/></svg> ' + sh('js_jumpto', tildePrefix + stampTimeStr);
+                        renderInto(stampEl, 'chapter_stamp', {time: tildePrefix + stampTimeStr});
                         stampEl.addEventListener('click', function() {
                             if (ytPlayer && ytPlayer.seekTo) {
                                 ytPlayer.seekTo(seekSecs, true);
@@ -3733,28 +3541,23 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
             function renderMCQ(q) {
                 var optionsContainer = document.getElementById('va-options-container');
                 var letters = ['A', 'B', 'C', 'D'];
-                var optionsHtml = '';
-                q.options.forEach(function(option, index) {
-                    optionsHtml += '<div class="va-option" data-index="' + index + '" data-label="' + letters[index] + '">';
-                    optionsHtml += '<span class="va-option-letter">' + letters[index] + '</span>';
-                    optionsHtml += '<span class="va-option-text">' + escapeHtml(option) + '</span>';
-                    optionsHtml += '</div>';
-                });
-                optionsContainer.innerHTML = optionsHtml;
-
                 selectedAnswer = null;
-                var checkBtn = document.getElementById('va-check-answer-btn');
+                renderInto(optionsContainer, 'question_mcq', {options: q.options.map(function(option, index) {
+                    return {index: index, letter: letters[index], text: option};
+                })}, function() {
+                    var checkBtn = document.getElementById('va-check-answer-btn');
 
-                $('.va-option').on('click', function() {
-                    if ($(this).hasClass('disabled')) {
-                        return;
-                    }
-                    $('.va-option').removeClass('selected');
-                    $(this).addClass('selected');
-                    selectedAnswer = parseInt($(this).data('index'), 10);
-                    if (checkBtn) {
-                        checkBtn.disabled = false;
-                    }
+                    $('.va-option').on('click', function() {
+                        if ($(this).hasClass('disabled')) {
+                            return;
+                        }
+                        $('.va-option').removeClass('selected');
+                        $(this).addClass('selected');
+                        selectedAnswer = parseInt($(this).data('index'), 10);
+                        if (checkBtn) {
+                            checkBtn.disabled = false;
+                        }
+                    });
                 });
             }
 
@@ -3764,34 +3567,27 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
              */
             function renderCardSelect(q) {
                 var optionsContainer = document.getElementById('va-options-container');
-                var cards = q.cards || [];
-                var html = '<div class="va-cardselect-container">';
-                html += '<div class="va-cardselect-instruction">' + sh('js_selectcorrect') + '</div>';
-                html += '<div class="va-cards-grid">';
+                renderInto(optionsContainer, 'question_cardselect', {cards: (q.cards || []).map(function(card, idx) {
+                    return {
+                        index: idx,
+                        icon: getVAIcon(card.icon || 'star'),
+                        label: card.label || '',
+                        description: card.description || ''
+                    };
+                })}, function() {
+                    var checkBtn = document.getElementById('va-check-answer-btn');
 
-                cards.forEach(function(card, idx) {
-                    html += '<div class="va-card-option" data-index="' + idx + '">';
-                    html += '<div class="va-card-icon">' + getVAIcon(card.icon || 'star') + '</div>';
-                    html += '<div class="va-card-label">' + escapeHtml(card.label) + '</div>';
-                    html += '<div class="va-card-desc">' + escapeHtml(card.description) + '</div>';
-                    html += '</div>';
-                });
-
-                html += '</div></div>';
-                optionsContainer.innerHTML = html;
-
-                var checkBtn = document.getElementById('va-check-answer-btn');
-
-                $('.va-card-option').on('click', function() {
-                    if ($(this).hasClass('va-disabled')) {
-                        return;
-                    }
-                    $('.va-card-option').removeClass('va-card-selected');
-                    $(this).addClass('va-card-selected');
-                    selectedAnswer = parseInt($(this).data('index'), 10);
-                    if (checkBtn) {
-                        checkBtn.disabled = false;
-                    }
+                    $('.va-card-option').on('click', function() {
+                        if ($(this).hasClass('va-disabled')) {
+                            return;
+                        }
+                        $('.va-card-option').removeClass('va-card-selected');
+                        $(this).addClass('va-card-selected');
+                        selectedAnswer = parseInt($(this).data('index'), 10);
+                        if (checkBtn) {
+                            checkBtn.disabled = false;
+                        }
+                    });
                 });
             }
 
@@ -3805,7 +3601,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     return {left: text};
                 });
                 if (!pairs || pairs.length === 0) {
-                    optionsContainer.innerHTML = '<p>' + sh('js_nopairs') + '</p>';
+                    renderInto(optionsContainer, 'question_message', {message: s('js_nopairs')});
                     return;
                 }
 
@@ -3823,13 +3619,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 // Colour palette for paired items (cycles if more pairs than colours)
                 var pairColors = ['#667eea', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#14b8a6'];
 
-                var checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none"' +
-                    ' viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0"><path' +
-                    ' stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
-                var crossSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none"' +
-                    ' viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0"><path' +
-                    ' stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
-
                 /**
                  *
                  */
@@ -3837,77 +3626,21 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     var pairedCount = Object.keys(userPairings).length;
                     var allPaired = pairedCount === pairs.length;
 
-                    var html = '<div class="va-matching-container">';
-                    // FIX-VA-MATCH-UX: Clearer step-by-step instruction with visual step indicator.
-                    if (selectedLeft === null) {
-                        html += '<div class="va-matching-steps">';
-                        html += '<div class="va-match-step va-match-step-active"><span' +
-                            ' class="va-match-step-num">1</span><span class="va-match-step-text">' +
-                            s('js_match_step1') + '</span></div>';
-                        html += '<div class="va-match-step-arrow">&#8594;</div>';
-                        html += '<div class="va-match-step"><span class="va-match-step-num">2</span><span' +
-                            ' class="va-match-step-text">' + s('js_match_step2') + '</span></div>';
-                        html += '</div>';
-                    } else {
-                        html += '<div class="va-matching-steps">';
-                        html += '<div class="va-match-step"><span class="va-match-step-num' +
-                            ' va-match-step-done">&#10003;</span><span class="va-match-step-text">' + sh('js_match_termselected') +
-                            '</span></div>';
-                        html += '<div class="va-match-step-arrow va-match-step-arrow-active">&#8594;</div>';
-                        html += '<div class="va-match-step va-match-step-active"><span' +
-                            ' class="va-match-step-num">2</span><span class="va-match-step-text">' +
-                            s('js_match_step2now') + '</span></div>';
-                        html += '</div>';
-                    }
-                    html += '<div class="va-matching-cols">';
-
-                    // -- LEFT COLUMN --------------------------------------
-                    html += '<div class="va-matching-col">';
-                    html += '<div class="va-matching-col-header"><svg xmlns="http://www.w3.org/2000/svg"' +
-                        ' width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
-                        ' stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18"' +
-                        ' cy="16" r="3"/></svg> ' + sh('js_terms') + ' ' +
-                            '<span style="font-size:0.75em;font-weight:400;opacity:0.7;">' +
-                        sh('js_taptoselect') + '</span></div>';
-                    pairs.forEach(function(pair, leftIdx) {
-                        var pairedPairIdx = userPairings[leftIdx];
-                        var isPaired = pairedPairIdx !== undefined;
-                        var isSelected = selectedLeft === leftIdx && !isPaired;
-                        var color = isPaired ? pairColors[leftIdx % pairColors.length] : null;
-
-                        var cls = 'va-match-item va-match-left-card';
-                        var extra = '';
-                        if (isSubmitted && isPaired) {
-                            cls += itemResults[leftIdx] ? ' va-match-matched' : ' va-match-wrong';
-                        } else if (isPaired) {
-                            extra = 'style="border-color:' + color + ';background:' + color + '1a;"';
-                        } else if (isSelected) {
-                            cls += ' va-match-selected';
-                        }
-
-                        html += '<div class="' + cls + '" data-left-idx="' + leftIdx + '" ' + extra + '>';
-                        if (isSubmitted && isPaired) {
-                            html += itemResults[leftIdx] ? checkSvg : crossSvg;
-                        } else if (isPaired) {
-                            html += '<span class="va-match-pair-badge" style="background:' + color + '">' + (leftIdx + 1) +
-                                '</span>';
-                        } else {
-                            html += '<span class="va-match-num-badge">' + (leftIdx + 1) + '</span>';
-                        }
-                        html += '<span class="va-match-card-text">' + escapeHtml(pair.left) + '</span>';
-                        html += '</div>';
+                    var showColour = !isSubmitted;
+                    var terms = pairs.map(function(pair, leftIdx) {
+                        var isPaired = userPairings[leftIdx] !== undefined;
+                        return {
+                            index: leftIdx,
+                            number: leftIdx + 1,
+                            text: pair.left,
+                            plain: !isPaired,
+                            matched: isSubmitted && isPaired && !!itemResults[leftIdx],
+                            wrong: isSubmitted && isPaired && !itemResults[leftIdx],
+                            active: !isPaired && selectedLeft === leftIdx,
+                            color: isPaired && showColour ? pairColors[leftIdx % pairColors.length] : ''
+                        };
                     });
-                    html += '</div>';
-
-                    // -- RIGHT COLUMN -------------------------------------
-                    html += '<div class="va-matching-col">';
-                    html += '<div class="va-matching-col-header"><svg xmlns="http://www.w3.org/2000/svg"' +
-                        ' width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
-                        ' stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0' +
-                        ' 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line' +
-                        ' x1="16" y1="17" x2="8" y2="17"/></svg> ' + sh('js_definitions') + ' <span' +
-                        ' style="font-size:0.75em;font-weight:400;opacity:0.7;">' + sh('js_taptomatch') + '</span></div>';
-                    rightOptions.forEach(function(opt, i) {
+                    var definitions = rightOptions.map(function(opt, i) {
                         var pairedToLeft = null;
                         Object.keys(userPairings).forEach(function(lk) {
                             if (userPairings[parseInt(lk, 10)] === opt.pairIndex) {
@@ -3915,112 +3648,84 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                             }
                         });
                         var isPaired = pairedToLeft !== null;
-                        var isAvailable = !isPaired && selectedLeft !== null && !isSubmitted;
-                        var color = isPaired ? pairColors[pairedToLeft % pairColors.length] : null;
-
-                        var cls = 'va-match-item va-match-right-card';
-                        var extra = '';
-                        if (isSubmitted && isPaired) {
-                            cls += itemResults[pairedToLeft] ? ' va-match-matched' : ' va-match-wrong';
-                        } else if (isPaired) {
-                            extra = 'style="border-color:' + color + ';background:' + color + '1a;"';
-                        } else if (isAvailable) {
-                            cls += ' va-match-available';
-                        }
-
-                        html += '<div class="' + cls + '" data-right-idx="' + i + '" data-pair-index="' + opt.pairIndex + '" ' +
-                            extra + '>';
-                        if (isPaired && !isSubmitted) {
-                            html += '<span class="va-match-pair-badge" style="background:' + color + '">' + (pairedToLeft + 1) +
-                                '</span>';
-                        }
-                        if (isSubmitted && isPaired) {
-                            html += itemResults[pairedToLeft] ? checkSvg : crossSvg;
-                        }
-                        html += '<span class="va-match-card-text">' + escapeHtml(opt.text) + '</span>';
-                        html += '</div>';
-                    });
-                    html += '</div>';
-
-                    html += '</div>'; // Va-matching-cols
-
-                    // Progress hint
-                    if (!isSubmitted && pairedCount > 0 && pairedCount < pairs.length) {
-                        html += '<div class="va-matching-progress">' +
-                            sh('js_matchedcount', {n: pairedCount, total: pairs.length}) + '</div>';
-                    }
-
-                    // Check button (only appears when all paired and not yet submitted)
-                    if (!isSubmitted && allPaired) {
-                        html += '<button class="va-btn va-btn-primary va-match-submit-btn" id="va-match-submit">' +
-                            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"' +
-                                ' stroke="currentColor" width="16" height="16"><path stroke-linecap="round"' +
-                                ' stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118' +
-                                ' 0z"/></svg>' +
-                            ' ' + sh('js_checkmatches') + '</button>';
-                    }
-
-                    html += '</div>'; // Va-matching-container
-                    optionsContainer.innerHTML = html;
-
-                    if (isSubmitted) {
-                        return;
-                    }
-
-                    // -- LEFT CLICK HANDLER -------------------------------
-                    document.querySelectorAll('.va-match-left-card').forEach(function(el) {
-                        el.addEventListener('click', function() {
-                            var leftIdx = parseInt(el.getAttribute('data-left-idx'), 10);
-                            if (userPairings[leftIdx] !== undefined) {
-                                // Tap a paired card to un-pair it and re-select
-                                delete userPairings[leftIdx];
-                                selectedLeft = leftIdx;
-                            } else {
-                                selectedLeft = (selectedLeft === leftIdx) ? null : leftIdx;
-                            }
-                            renderUI();
-                        });
+                        return {
+                            index: i,
+                            pairindex: opt.pairIndex,
+                            number: isPaired ? pairedToLeft + 1 : '',
+                            text: opt.text,
+                            matched: isSubmitted && isPaired && !!itemResults[pairedToLeft],
+                            wrong: isSubmitted && isPaired && !itemResults[pairedToLeft],
+                            active: !isPaired && selectedLeft !== null && !isSubmitted,
+                            color: isPaired && showColour ? pairColors[pairedToLeft % pairColors.length] : ''
+                        };
                     });
 
-                    // -- RIGHT CLICK HANDLER ------------------------------
-                    document.querySelectorAll('.va-match-right-card').forEach(function(el) {
-                        el.addEventListener('click', function() {
-                            if (selectedLeft === null) {
-                                return;
-                            }
-                            var pairIndex = parseInt(el.getAttribute('data-pair-index'), 10);
-                            // Un-pair any left already linked to this right option
-                            Object.keys(userPairings).forEach(function(lk) {
-                                if (userPairings[parseInt(lk, 10)] === pairIndex) {
-                                    delete userPairings[parseInt(lk, 10)];
+                    renderInto(optionsContainer, 'question_matching', {
+                        termselected: selectedLeft !== null,
+                        terms: terms,
+                        definitions: definitions,
+                        progress: !isSubmitted && pairedCount > 0 && !allPaired ? {n: pairedCount, total: pairs.length} : false,
+                        cancheck: !isSubmitted && allPaired
+                    }, function() {
+                        if (isSubmitted) {
+                            return;
+                        }
+
+                        // -- LEFT CLICK HANDLER -------------------------------
+                        document.querySelectorAll('.va-match-left-card').forEach(function(el) {
+                            el.addEventListener('click', function() {
+                                var leftIdx = parseInt(el.getAttribute('data-left-idx'), 10);
+                                if (userPairings[leftIdx] !== undefined) {
+                                    // Tap a paired card to un-pair it and re-select
+                                    delete userPairings[leftIdx];
+                                    selectedLeft = leftIdx;
+                                } else {
+                                    selectedLeft = (selectedLeft === leftIdx) ? null : leftIdx;
                                 }
+                                renderUI();
                             });
-                            userPairings[selectedLeft] = pairIndex;
-                            selectedLeft = null;
-                            renderUI();
                         });
-                    });
 
-                    // -- CHECK BUTTON -------------------------------------
-                    var submitBtn = document.getElementById('va-match-submit');
-                    if (submitBtn) {
-                        submitBtn.addEventListener('click', function() {
-                            submitBtn.disabled = true;
-                            submitAnswer(q, {pairs: userPairings}).done(function(fb) {
-                                if (!fb.ok) {
-                                    submitBtn.disabled = false;
-                                    showCheckFailed();
+                        // -- RIGHT CLICK HANDLER ------------------------------
+                        document.querySelectorAll('.va-match-right-card').forEach(function(el) {
+                            el.addEventListener('click', function() {
+                                if (selectedLeft === null) {
                                     return;
                                 }
-                                isSubmitted = true;
-                                itemResults = fb.items || [];
-                                showMatchingResult(fb);
-                            }).fail(function() {
-                                submitBtn.disabled = false;
-                                showCheckFailed();
+                                var pairIndex = parseInt(el.getAttribute('data-pair-index'), 10);
+                                // Un-pair any left already linked to this right option
+                                Object.keys(userPairings).forEach(function(lk) {
+                                    if (userPairings[parseInt(lk, 10)] === pairIndex) {
+                                        delete userPairings[parseInt(lk, 10)];
+                                    }
+                                });
+                                userPairings[selectedLeft] = pairIndex;
+                                selectedLeft = null;
+                                renderUI();
                             });
                         });
-                    }
+
+                        // -- CHECK BUTTON -------------------------------------
+                        var submitBtn = document.getElementById('va-match-submit');
+                        if (submitBtn) {
+                            submitBtn.addEventListener('click', function() {
+                                submitBtn.disabled = true;
+                                submitAnswer(q, {pairs: userPairings}).done(function(fb) {
+                                    if (!fb.ok) {
+                                        submitBtn.disabled = false;
+                                        showCheckFailed();
+                                        return;
+                                    }
+                                    isSubmitted = true;
+                                    itemResults = fb.items || [];
+                                    showMatchingResult(fb);
+                                }).fail(function() {
+                                    submitBtn.disabled = false;
+                                    showCheckFailed();
+                                });
+                            });
+                        }
+                    });
                 }
 
                 /**
@@ -4040,9 +3745,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                         playIncorrectSound();
                         var matchFeedback = document.getElementById('va-feedback-container');
                         if (matchFeedback) {
-                            matchFeedback.innerHTML = '<div class="va-feedback' +
-                                ' va-feedback-incorrect"><strong>' + sh('js_somepairsincorrect') + '</strong><p>' +
-                                sh('js_repairhelp') + '</p></div>';
+                            renderInto(matchFeedback, 'feedback', {
+                                correct: false,
+                                title: s('js_somepairsincorrect'),
+                                explanation: s('js_repairhelp')
+                            });
                             matchFeedback.style.display = 'block';
                         }
                         // FIX-VA-SCORING-MODE: In first-attempt mode, show Next instead of resetting pairs.
@@ -4066,7 +3773,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                 itemResults = [];
                                 if (matchFeedback) {
                                     matchFeedback.style.display = 'none';
-                                    matchFeedback.innerHTML = '';
+                                    clearInto(matchFeedback);
                                 }
                                 renderUI();
                             }, 1800);
@@ -4089,10 +3796,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                     // BUG-VA-MATCH-FEEDBACK-PARAM: Previously ignored the isCorrect parameter and
                     // always showed the success message regardless of actual grading result.
                     // Now uses the parameter to render the appropriate feedback class and title.
-                    var fbClass = isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect';
-                    var fbTitle = sh(isCorrect ? 'js_allmatched' : 'js_somepairsincorrect');
-                    feedbackContainer.innerHTML = '<div class="va-feedback ' + fbClass + '"><strong>' + fbTitle + '</strong>' +
-                        (fb.explanation ? '<p>' + escapeHtml(fb.explanation) + '</p>' : '') + '</div>';
+                    renderInto(feedbackContainer, 'feedback', {
+                        correct: isCorrect,
+                        title: s(isCorrect ? 'js_allmatched' : 'js_somepairsincorrect'),
+                        explanation: fb.explanation || ''
+                    });
                     feedbackContainer.style.display = 'block';
                 }
                 if (fb.audio) {
@@ -4125,40 +3833,25 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                  *
                  */
                 function renderOrderState() {
-                    var html = '<div class="va-ordering-container">';
-                    html += '<div class="va-ordering-instruction">' + sh('js_orderinghelp') + '</div>';
-                    html += '<div class="va-ordering-list">';
-                    currentOrder.forEach(function(item, idx) {
-                        var isSelected = selectedOrderIdx === idx;
-                        html += '<div class="va-order-item' + (isSelected ? ' va-order-selected' : '') + '" data-idx="' + idx +
-                            '">';
-                        html += '<span class="va-order-num">' + (idx + 1) + '</span>';
-                        html += '<span class="va-order-handle"><svg xmlns="http://www.w3.org/2000/svg"' +
-                            ' width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
-                            ' stroke-width="2"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="9"' +
-                            ' cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15"' +
-                            ' cy="19" r="1"/></svg></span>';
-                        html += '<span class="va-order-text">' + escapeHtml(q.items[item]) + '</span>';
-                        html += '</div>';
-                    });
-                    html += '</div></div>';
-                    optionsContainer.innerHTML = html;
-
-                    $('.va-order-item').on('click', function() {
-                        var idx = parseInt($(this).data('idx'), 10);
-                        if (selectedOrderIdx === null) {
-                            selectedOrderIdx = idx;
-                            $(this).addClass('va-order-selected');
-                        } else if (selectedOrderIdx === idx) {
-                            selectedOrderIdx = null;
-                            $(this).removeClass('va-order-selected');
-                        } else {
-                            var temp = currentOrder[selectedOrderIdx];
-                            currentOrder[selectedOrderIdx] = currentOrder[idx];
-                            currentOrder[idx] = temp;
-                            selectedOrderIdx = null;
-                            renderOrderState();
-                        }
+                    renderInto(optionsContainer, 'question_ordering', {items: currentOrder.map(function(item, idx) {
+                        return {index: idx, number: idx + 1, text: q.items[item], selected: selectedOrderIdx === idx};
+                    })}, function() {
+                        $('.va-order-item').on('click', function() {
+                            var idx = parseInt($(this).data('idx'), 10);
+                            if (selectedOrderIdx === null) {
+                                selectedOrderIdx = idx;
+                                $(this).addClass('va-order-selected');
+                            } else if (selectedOrderIdx === idx) {
+                                selectedOrderIdx = null;
+                                $(this).removeClass('va-order-selected');
+                            } else {
+                                var temp = currentOrder[selectedOrderIdx];
+                                currentOrder[selectedOrderIdx] = currentOrder[idx];
+                                currentOrder[idx] = temp;
+                                selectedOrderIdx = null;
+                                renderOrderState();
+                            }
+                        });
                     });
                 }
 
@@ -4186,68 +3879,41 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                  *
                  */
                 function renderColState() {
-                    var html = '<div class="va-columnsort-container">';
-                    html += '<div class="va-columnsort-progress"><div class="va-columnsort-progress-bar"><div' +
-                        ' class="va-columnsort-progress-fill" style="width:' + (correctCount / items.length * 100) +
-                            '%"></div></div>';
-                    html += '<span>' + correctCount + ' / ' + items.length + '</span></div>';
-
-                    if (currentItemIdx < items.length) {
-                        html += '<div class="va-current-sort-item">' + escapeHtml(items[currentItemIdx].text) + '</div>';
-                    }
-
-                    html += '<div class="va-columns-layout">';
-                    html += '<div class="va-column va-column-a" data-col="A">';
-                    html += '<div class="va-column-header va-column-header-a"><svg' +
-                        ' xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"' +
-                        ' stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path' +
-                        ' d="M20 6 9 17l-5-5"/></svg>' + escapeHtml(q.columnA) + '</div>';
-                    html += '<div class="va-column-items">';
-                    sortedA.forEach(function(item) {
-                        html += '<div class="va-locked-item">' + escapeHtml(item.text) + '</div>';
-                    });
-                    html += '</div></div>';
-
-                    html += '<div class="va-column va-column-b" data-col="B">';
-                    html += '<div class="va-column-header va-column-header-b"><svg' +
-                        ' xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"' +
-                        ' stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path' +
-                        ' d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>' + escapeHtml(q.columnB) + '</div>';
-                    html += '<div class="va-column-items">';
-                    sortedB.forEach(function(item) {
-                        html += '<div class="va-locked-item">' + escapeHtml(item.text) + '</div>';
-                    });
-                    html += '</div></div>';
-                    html += '</div></div>';
-
-                    optionsContainer.innerHTML = html;
-
-                    if (currentItemIdx < items.length) {
-                        $('.va-column').on('click', function() {
-                            if (busy) {
-                                return;
-                            }
-                            busy = true;
-                            var chosenCol = $(this).data('col');
-                            var item = items[currentItemIdx];
-                            var itemIdx = currentItemIdx;
-                            checkStep(q, itemIdx, chosenCol).done(function(res) {
-                                busy = false;
-                                if (!res.ok) {
-                                    showCheckFailed();
+                    renderInto(optionsContainer, 'question_columnsort', {
+                        percent: correctCount / items.length * 100,
+                        done: correctCount,
+                        total: items.length,
+                        current: currentItemIdx < items.length ? {text: items[currentItemIdx].text} : false,
+                        columna: {name: q.columnA, items: sortedA},
+                        columnb: {name: q.columnB, items: sortedB}
+                    }, function() {
+                        if (currentItemIdx < items.length) {
+                            $('.va-column').on('click', function() {
+                                if (busy) {
                                     return;
                                 }
-                                if (!steps[itemIdx]) {
-                                    steps[itemIdx] = {first: !!res.correct, solved: false};
-                                }
-                                steps[itemIdx].solved = steps[itemIdx].solved || !!res.correct;
-                                columnSortResult(res.correct, chosenCol, item);
-                            }).fail(function() {
-                                busy = false;
-                                showCheckFailed();
+                                busy = true;
+                                var chosenCol = $(this).data('col');
+                                var item = items[currentItemIdx];
+                                var itemIdx = currentItemIdx;
+                                checkStep(q, itemIdx, chosenCol).done(function(res) {
+                                    busy = false;
+                                    if (!res.ok) {
+                                        showCheckFailed();
+                                        return;
+                                    }
+                                    if (!steps[itemIdx]) {
+                                        steps[itemIdx] = {first: !!res.correct, solved: false};
+                                    }
+                                    steps[itemIdx].solved = steps[itemIdx].solved || !!res.correct;
+                                    columnSortResult(res.correct, chosenCol, item);
+                                }).fail(function() {
+                                    busy = false;
+                                    showCheckFailed();
+                                });
                             });
-                        });
-                    }
+                        }
+                    });
                 }
 
                 /**
@@ -4305,56 +3971,42 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                  *
                  */
                 function renderCatState() {
-                    var html = '<div class="va-categorysort-container">';
-                    html += '<div class="va-columnsort-progress"><div class="va-columnsort-progress-bar"><div' +
-                        ' class="va-columnsort-progress-fill" style="width:' + (currentItemIdx / unsorted.length * 100) +
-                            '%"></div></div>';
-                    html += '<span>' + currentItemIdx + ' / ' + unsorted.length + '</span></div>';
-
-                    if (currentItemIdx < unsorted.length) {
-                        html += '<div class="va-current-sort-item">' + escapeHtml(unsorted[currentItemIdx].text) + '</div>';
-                    }
-
-                    html += '<div class="va-categories-grid">';
-                    q.categories.forEach(function(catName, catIdx) {
-                        html += '<div class="va-category-bucket" data-cat="' + catIdx + '">';
-                        html += '<div class="va-category-header">' + escapeHtml(catName) + '</div>';
-                        html += '<div class="va-category-items">';
-                        (sorted[catIdx] || []).forEach(function(item) {
-                            html += '<div class="va-locked-item">' + escapeHtml(item.text) + '</div>';
-                        });
-                        html += '</div></div>';
-                    });
-                    html += '</div></div>';
-
-                    optionsContainer.innerHTML = html;
-
-                    if (currentItemIdx < unsorted.length) {
-                        $('.va-category-bucket').on('click', function() {
-                            var chosenCat = parseInt($(this).data('cat'), 10);
-                            if (busy) {
-                                return;
-                            }
-                            busy = true;
-                            var item = unsorted[currentItemIdx];
-                            var itemIdx = currentItemIdx;
-                            checkStep(q, itemIdx, chosenCat).done(function(res) {
-                                busy = false;
-                                if (!res.ok) {
-                                    showCheckFailed();
+                    renderInto(optionsContainer, 'question_categorysort', {
+                        percent: currentItemIdx / unsorted.length * 100,
+                        done: currentItemIdx,
+                        total: unsorted.length,
+                        current: currentItemIdx < unsorted.length ? {text: unsorted[currentItemIdx].text} : false,
+                        categories: q.categories.map(function(name, catIdx) {
+                            return {index: catIdx, name: name, items: sorted[catIdx] || []};
+                        })
+                    }, function() {
+                        if (currentItemIdx < unsorted.length) {
+                            $('.va-category-bucket').on('click', function() {
+                                var chosenCat = parseInt($(this).data('cat'), 10);
+                                if (busy) {
                                     return;
                                 }
-                                if (!steps[itemIdx]) {
-                                    steps[itemIdx] = {first: !!res.correct, solved: false};
-                                }
-                                steps[itemIdx].solved = steps[itemIdx].solved || !!res.correct;
-                                categorySortResult(!!res.correct, chosenCat, item);
-                            }).fail(function() {
-                                busy = false;
-                                showCheckFailed();
+                                busy = true;
+                                var item = unsorted[currentItemIdx];
+                                var itemIdx = currentItemIdx;
+                                checkStep(q, itemIdx, chosenCat).done(function(res) {
+                                    busy = false;
+                                    if (!res.ok) {
+                                        showCheckFailed();
+                                        return;
+                                    }
+                                    if (!steps[itemIdx]) {
+                                        steps[itemIdx] = {first: !!res.correct, solved: false};
+                                    }
+                                    steps[itemIdx].solved = steps[itemIdx].solved || !!res.correct;
+                                    categorySortResult(!!res.correct, chosenCat, item);
+                                }).fail(function() {
+                                    busy = false;
+                                    showCheckFailed();
+                                });
                             });
-                        });
-                    }
+                        }
+                    });
                 }
 
                 /**
@@ -4404,6 +4056,19 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 var allKnown = true;
                 var finished = false;
 
+                // The server's explanation, shown under the last card once both have arrived.
+                var verdictText = '';
+
+                /**
+                 * Show the explanation of the finished deck.
+                 */
+                function showVerdictText() {
+                    var el = document.getElementById('va-fc-explanation');
+                    if (el) {
+                        el.textContent = verdictText;
+                    }
+                }
+
                 /**
                  *
                  * @param {*} knew
@@ -4434,10 +4099,8 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                             if (fcScoreEl) {
                                 fcScoreEl.textContent = s('js_score', {score: score, total: quizData.length});
                             }
-                            var fcExpl = document.getElementById('va-fc-explanation');
-                            if (fcExpl && fb.explanation) {
-                                fcExpl.textContent = fb.explanation;
-                            }
+                            verdictText = fb.explanation || '';
+                            showVerdictText();
                             if (fb.audio) {
                                 playVoiceover(fb.audio);
                             }
@@ -4452,54 +4115,26 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                         //   Show feedback below the card, then "Next Activity"/"Finish Quiz"
                         //   button below the feedback  -  all inline in the options container.
                         //   No separate blank completion slide. Files: videoactivity.js, styles.css.
-                        var optCont = document.getElementById('va-options-container');
-                        if (optCont) {
-                            var lastCard = cards[cards.length - 1];
-                            var isLastQ = (currentQuestionIndex >= quizData.length - 1);
-                            var fbClass = didScore ? 'va-feedback-correct' : 'va-feedback-incorrect';
-                            var fbTitle = sh(didScore ? 'js_welldone' : 'js_someincorrect');
-                            var fcHtml = '<div class="va-flashcards-container">';
-                            fcHtml += '<div class="va-columnsort-progress"><div' +
-                                ' class="va-columnsort-progress-bar"><div class="va-columnsort-progress-fill"' +
-                                ' style="width:100%"></div></div>';
-                            fcHtml += '<span>' + cards.length + ' / ' + cards.length + '</span></div>';
-                            fcHtml += '<div class="va-flashcard-wrapper">';
-                            fcHtml += '<div class="va-flashcard va-flashcard-flipped">';
-                            fcHtml += '<div class="va-flashcard-face va-flashcard-front">';
-                            fcHtml += '<div class="va-flashcard-number">' + cards.length + '</div>';
-                            fcHtml += '<div class="va-flashcard-label">' + sh('js_question') + '</div>';
-                            fcHtml += '<div class="va-flashcard-text">' + escapeHtml(lastCard.front) + '</div>';
-                            fcHtml += '</div>';
-                            fcHtml += '<div class="va-flashcard-face va-flashcard-back">';
-                            fcHtml += '<div class="va-flashcard-back-icon">';
-                            fcHtml += '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"' +
-                                ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                                ' stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
-                            fcHtml += '</div>';
-                            fcHtml += '<div class="va-flashcard-label">' + sh('js_answer') + '</div>';
-                            fcHtml += '<div class="va-flashcard-text">' + escapeHtml(lastCard.back) + '</div>';
-                            fcHtml += '</div>';
-                            fcHtml += '</div>';
-                            fcHtml += '</div>';
-                            fcHtml += '<div class="va-flashcard-completion">';
-                            fcHtml += '<div class="va-feedback ' + fbClass + '"><strong>' + fbTitle + '</strong>';
-                            fcHtml += '<p id="va-fc-explanation"></p>';
-                            fcHtml += '</div>';
-                            fcHtml += '<div class="va-flashcard-completion-btn">';
-                            fcHtml += '<button class="va-btn va-btn-primary" id="va-flashcard-nav-btn">';
-                            fcHtml += sh(isLastQ ? 'js_finishquiz' : 'js_nextactivity');
-                            fcHtml += '</button>';
-                            fcHtml += '</div>';
-                            fcHtml += '</div>';
-                            fcHtml += '</div>';
-                            optCont.innerHTML = fcHtml;
-                            var navBtn = document.getElementById('va-flashcard-nav-btn');
-                            if (navBtn) {
-                                navBtn.addEventListener('click', function() {
-                                    nextQuestion();
-                                });
+                        renderInto(optionsContainer, 'question_flashcards', {
+                            percent: 100,
+                            done: cards.length,
+                            total: cards.length,
+                            number: cards.length,
+                            front: cards[cards.length - 1].front,
+                            back: cards[cards.length - 1].back,
+                            flipped: true,
+                            nextlabel: '',
+                            finished: {
+                                correct: didScore,
+                                title: s(didScore ? 'js_welldone' : 'js_someincorrect'),
+                                button: s(currentQuestionIndex >= quizData.length - 1 ? 'js_finishquiz' : 'js_nextactivity')
                             }
-                        }
+                        }, function() {
+                            showVerdictText();
+                            document.getElementById('va-flashcard-nav-btn').addEventListener('click', function() {
+                                nextQuestion();
+                            });
+                        });
                         var scoreEl = document.getElementById('va-quiz-score');
                         if (scoreEl) {
                             scoreEl.textContent = s('js_score', {score: score, total: quizData.length});
@@ -4511,71 +4146,38 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                  *
                  */
                 function renderFCState() {
-                    var html = '<div class="va-flashcards-container">';
-                    html += '<div class="va-columnsort-progress"><div class="va-columnsort-progress-bar"><div' +
-                        ' class="va-columnsort-progress-fill" style="width:' + ((currentCardIdx) / cards.length * 100) +
-                            '%"></div></div>';
-                    html += '<span>' + (currentCardIdx + 1) + ' / ' + cards.length + '</span></div>';
-
                     var card = cards[currentCardIdx];
-                    html += '<div class="va-flashcard-wrapper">';
-                    html += '<div class="va-flashcard' + (flipped ? ' va-flashcard-flipped' : '') + '" id="va-flashcard">';
-                    html += '<div class="va-flashcard-face va-flashcard-front">';
-                    html += '<div class="va-flashcard-number">' + (currentCardIdx + 1) + '</div>';
-                    html += '<div class="va-flashcard-label">' + sh('js_question') + '</div>';
-                    html += '<div class="va-flashcard-text">' + escapeHtml(card.front) + '</div>';
-                    html += '<div class="va-flashcard-hint">';
-                    html += '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"' +
-                        ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                        ' stroke-linejoin="round"><path d="M15 15l-2 5L9 9l11 4-5 2z"/><path d="M14.25 14.25L18' +
-                        ' 10"/></svg> ';
-                    html += sh('js_taptoreveal');
-                    html += '</div>';
-                    html += '</div>';
-                    html += '<div class="va-flashcard-face va-flashcard-back">';
-                    html += '<div class="va-flashcard-back-icon">';
-                    html += '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"' +
-                        ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                        ' stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
-                    html += '</div>';
-                    html += '<div class="va-flashcard-label">' + sh('js_answer') + '</div>';
-                    html += '<div class="va-flashcard-text">' + escapeHtml(card.back) + '</div>';
-                    html += '</div>';
-                    html += '</div>';
-                    html += '</div>';
-
-                    if (flipped) {
-                        // V1.0.56 FIX-FLIPCARD-BTN: Replace "Got it!" / "Still learning" with a single
-                        // progression button  -  "Next Card" for all but the final card, "Next" on the last.
-                        var isLastCard = (currentCardIdx === cards.length - 1);
-                        html += '<div class="va-flashcard-actions va-flashcard-self-assess">';
-                        html += '<button class="va-btn va-btn-primary" id="va-flashcard-got-it">';
-                        html += sh(isLastCard ? 'js_next' : 'js_nextcard');
-                        html += '</button>';
-                        html += '</div>';
-                    }
-
-                    html += '</div>';
-                    optionsContainer.innerHTML = html;
-
-                    var flashcardEl = document.getElementById('va-flashcard');
-                    if (flashcardEl && !flipped) {
-                        flashcardEl.addEventListener('click', function() {
-                            flipped = true;
-                            this.classList.add('va-flashcard-flipped');
-                            setTimeout(function() {
-                                renderFCState();
+                    var isLastCard = currentCardIdx === cards.length - 1;
+                    renderInto(optionsContainer, 'question_flashcards', {
+                        percent: currentCardIdx / cards.length * 100,
+                        done: currentCardIdx + 1,
+                        total: cards.length,
+                        number: currentCardIdx + 1,
+                        front: card.front,
+                        back: card.back,
+                        flipped: flipped,
+                        nextlabel: flipped ? s(isLastCard ? 'js_next' : 'js_nextcard') : '',
+                        finished: false
+                    }, function() {
+                        var flashcardEl = document.getElementById('va-flashcard');
+                        if (flashcardEl && !flipped) {
+                            flashcardEl.addEventListener('click', function() {
+                                flipped = true;
+                                this.classList.add('va-flashcard-flipped');
+                                setTimeout(function() {
+                                    renderFCState();
 }, 400);
-                        });
-                    }
+                            });
+                        }
 
-                    var gotItBtn = document.getElementById('va-flashcard-got-it');
-                    if (gotItBtn) {
-                        // V1.0.56 FIX-FLIPCARD-BTN: Single "Next Card"/"Next" button always advances
-                        gotItBtn.addEventListener('click', function() {
-                            advanceCard(true);
-                        });
-                    }
+                        var gotItBtn = document.getElementById('va-flashcard-got-it');
+                        if (gotItBtn) {
+                            // V1.0.56 FIX-FLIPCARD-BTN: Single "Next Card"/"Next" button always advances
+                            gotItBtn.addEventListener('click', function() {
+                                advanceCard(true);
+                            });
+                        }
+                    });
                 }
 
                 var checkBtn = document.getElementById('va-check-answer-btn');
@@ -4603,177 +4205,106 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                  *
                  */
                 function renderTFState() {
-                    var html = '<div class="va-truefalse-container">';
-                    html += '<div class="va-columnsort-progress"><div class="va-columnsort-progress-bar"><div' +
-                        ' class="va-columnsort-progress-fill" style="width:' + (currentStmtIdx / statements.length * 100) +
-                            '%"></div></div>';
-                    html += '<span>' + currentStmtIdx + ' / ' + statements.length + '</span></div>';
-
-                    if (currentStmtIdx < statements.length) {
-                        var stmt = statements[currentStmtIdx];
-                        html += '<div class="va-tfs-card-wrapper">';
-                        html += '<div class="va-tfs-card" id="va-tfs-card">';
-                        html += '<div class="va-tfs-statement">' + escapeHtml(stmt.text) + '</div>';
-
-                        // FIX-VA-TF-RETRY (v1.0.140): in "Retry until correct" mode (scoringMode 0) a wrong
-                        // answer must not reveal the correct answer or let the student move on. They get
-                        // "Not quite" plus a Try again button, and only a correct answer shows Next. Before
-                        // this fix true/false always showed Next, so students lost the point, could not
-                        // reach 100% and the next level stayed locked.
-                        var retryWrong = showingExplanation && !lastAnswerCorrect && config.scoringMode !== 1;
-                        if (retryWrong) {
-                            html += '<div class="va-tfs-explanation">';
-                            html += '<div class="va-tfs-result va-tfs-result-incorrect">';
-                            html += '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0' +
-                                ' 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"' +
-                                ' stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-                            html += ' ' + sh('js_notquitetryagain');
-                            html += '</div>';
-                            html += '</div>';
-                        } else if (showingExplanation) {
-                            html += '<div class="va-tfs-explanation">';
-                            if (lastAnswerCorrect) {
-                                html += '<div class="va-tfs-result va-tfs-result-correct">';
-                                html += '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"' +
-                                    ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"' +
-                                        ' stroke-linecap="round"' +
-                                    ' stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-                                html += ' ' + sh('js_correct');
-                                html += '</div>';
-                            } else {
-                                html += '<div class="va-tfs-result va-tfs-result-incorrect">';
-                                html += '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"' +
-                                    ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"' +
-                                        ' stroke-linecap="round"' +
-                                    ' stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-                                html += ' ' + sh('js_incorrect');
-                                html += '</div>';
-                            }
-                            html += '<div class="va-tfs-badge-row">';
-                            html += '<span class="va-tfs-correct-answer-label">' + sh('js_correctanswerlabel') + ' </span>';
-                            html += stmt.correct
-                                ? '<span class="va-tfs-true-badge">' + sh('js_true') + '</span>'
-                                : '<span class="va-tfs-false-badge">' + sh('js_false') + '</span>';
-                            html += '</div>';
-                            html += '<p>' + escapeHtml(stmt.explanation) + '</p>';
-                            html += '</div>';
+                    var stmt = statements[currentStmtIdx];
+                    // FIX-VA-TF-RETRY (v1.0.140): in "Retry until correct" mode (scoringMode 0) a wrong
+                    // answer must not reveal the correct answer or let the student move on. They get
+                    // "Not quite" plus a Try again button, and only a correct answer shows Next.
+                    var retryWrong = showingExplanation && !lastAnswerCorrect && config.scoringMode !== 1;
+                    var showVerdict = showingExplanation && !retryWrong;
+                    renderInto(optionsContainer, 'question_truefalse', {
+                        percent: currentStmtIdx / statements.length * 100,
+                        done: currentStmtIdx,
+                        total: statements.length,
+                        statement: stmt ? {text: stmt.text} : false,
+                        asking: !showingExplanation,
+                        retry: retryWrong,
+                        verdict: stmt && showVerdict
+                            ? {correct: !!lastAnswerCorrect, answer: !!stmt.correct, explanation: stmt.explanation || ''}
+                            : false,
+                        nextlabel: showVerdict ? s(currentStmtIdx < statements.length - 1 ? 'js_next' : 'js_done') : ''
+                    }, function() {
+                        var falseBtn = document.getElementById('va-tfs-false');
+                        if (falseBtn) {
+                            falseBtn.addEventListener('click', function() {
+                                handleTFAnswer(false);
+                            });
+                        }
+                        var trueBtn = document.getElementById('va-tfs-true');
+                        if (trueBtn) {
+                            trueBtn.addEventListener('click', function() {
+                                handleTFAnswer(true);
+                            });
                         }
 
-                        html += '</div>';
-                        html += '</div>';
-
-                        if (!showingExplanation) {
-                            html += '<div class="va-tfs-buttons">';
-                            html += '<button class="va-btn va-tfs-btn-false" id="va-tfs-false">';
-                            html += '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0' +
-                                ' 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"' +
-                                ' stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-                            html += ' ' + sh('js_false');
-                            html += '</button>';
-                            html += '<button class="va-btn va-tfs-btn-true" id="va-tfs-true">';
-                            html += '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0' +
-                                ' 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"' +
-                                ' stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-                            html += ' ' + sh('js_true');
-                            html += '</button>';
-                            html += '</div>';
-                        } else if (retryWrong) {
-                            html += '<div class="va-tfs-buttons">';
-                            html += '<button class="va-btn va-btn-primary" id="va-tfs-retry">' + sh('js_tryagain') + '</button>';
-                            html += '</div>';
-                        } else {
-                            html += '<div class="va-tfs-buttons">';
-                            html += '<button class="va-btn va-btn-primary" id="va-tfs-continue">';
-                            html += sh((currentStmtIdx < statements.length - 1) ? 'js_next' : 'js_done');
-                            html += '</button>';
-                            html += '</div>';
-                        }
-                    }
-
-                    html += '</div>';
-                    optionsContainer.innerHTML = html;
-
-                    var falseBtn = document.getElementById('va-tfs-false');
-                    if (falseBtn) {
-                        falseBtn.addEventListener('click', function() {
-                            handleTFAnswer(false);
-                        });
-                    }
-                    var trueBtn = document.getElementById('va-tfs-true');
-                    if (trueBtn) {
-                        trueBtn.addEventListener('click', function() {
-                            handleTFAnswer(true);
-                        });
-                    }
-
-                    var retryBtn = document.getElementById('va-tfs-retry');
-                    if (retryBtn) {
-                        retryBtn.addEventListener('click', function() {
-                            // Same statement again; nothing is counted until it is answered correctly.
-                            showingExplanation = false;
-                            lastAnswerCorrect = null;
-                            renderTFState();
-                        });
-                    }
-
-                    var continueBtn = document.getElementById('va-tfs-continue');
-                    if (continueBtn) {
-                        continueBtn.addEventListener('click', function() {
-                            currentStmtIdx++;
-                            showingExplanation = false;
-                            if (currentStmtIdx >= statements.length) {
-                                finishSortQuestion(q, tfSteps, null);
-                            } else {
+                        var retryBtn = document.getElementById('va-tfs-retry');
+                        if (retryBtn) {
+                            retryBtn.addEventListener('click', function() {
+                                // Same statement again; nothing is counted until it is answered correctly.
+                                showingExplanation = false;
+                                lastAnswerCorrect = null;
                                 renderTFState();
-                            }
-                        });
-                    }
+                            });
+                        }
 
-                    /**
-                     *
-                     * @param {*} chosenTrue
-                     */
-                    function handleTFAnswer(chosenTrue) {
-                        if (tfBusy) {
+                        var continueBtn = document.getElementById('va-tfs-continue');
+                        if (continueBtn) {
+                            continueBtn.addEventListener('click', function() {
+                                currentStmtIdx++;
+                                showingExplanation = false;
+                                if (currentStmtIdx >= statements.length) {
+                                    finishSortQuestion(q, tfSteps, null);
+                                } else {
+                                    renderTFState();
+                                }
+                            });
+                        }
+                    });
+                }
+
+                /**
+                 *
+                 * @param {*} chosenTrue
+                 */
+                function handleTFAnswer(chosenTrue) {
+                    if (tfBusy) {
+                        return;
+                    }
+                    tfBusy = true;
+                    var stmtIdx = currentStmtIdx;
+                    checkStep(q, stmtIdx, chosenTrue ? 'true' : 'false').done(function(res) {
+                        tfBusy = false;
+                        if (!res.ok) {
+                            showCheckFailed();
                             return;
                         }
-                        tfBusy = true;
-                        var stmtIdx = currentStmtIdx;
-                        checkStep(q, stmtIdx, chosenTrue ? 'true' : 'false').done(function(res) {
-                            tfBusy = false;
-                            if (!res.ok) {
-                                showCheckFailed();
-                                return;
+                        var stmt = statements[stmtIdx];
+                        var correct = !!res.correct;
+                        if (res.answer !== undefined) {
+                            // The server shows the right answer once it may be seen.
+                            stmt.correct = !!res.answer;
+                            stmt.explanation = res.explanation || '';
+                        }
+                        if (!tfSteps[stmtIdx]) {
+                            tfSteps[stmtIdx] = {first: correct, solved: false};
+                        }
+                        tfSteps[stmtIdx].solved = tfSteps[stmtIdx].solved || correct;
+                        lastAnswerCorrect = correct;
+                        if (correct) {
+                            playCorrectSound();
+                        } else {
+                            stmtMissed[stmtIdx] = true;
+                            playIncorrectSound();
+                            var card = document.getElementById('va-tfs-card');
+                            if (card) {
+                                card.classList.add('va-shake');
                             }
-                            var stmt = statements[stmtIdx];
-                            var correct = !!res.correct;
-                            if (res.answer !== undefined) {
-                                // The server shows the right answer once it may be seen.
-                                stmt.correct = !!res.answer;
-                                stmt.explanation = res.explanation || '';
-                            }
-                            if (!tfSteps[stmtIdx]) {
-                                tfSteps[stmtIdx] = {first: correct, solved: false};
-                            }
-                            tfSteps[stmtIdx].solved = tfSteps[stmtIdx].solved || correct;
-                            lastAnswerCorrect = correct;
-                            if (correct) {
-                                playCorrectSound();
-                            } else {
-                                stmtMissed[stmtIdx] = true;
-                                playIncorrectSound();
-                                var card = document.getElementById('va-tfs-card');
-                                if (card) {
-                                    card.classList.add('va-shake');
-                                }
-                            }
-                            showingExplanation = true;
-                            renderTFState();
-                        }).fail(function() {
-                            tfBusy = false;
-                            showCheckFailed();
-                        });
-                    }
+                        }
+                        showingExplanation = true;
+                        renderTFState();
+                    }).fail(function() {
+                        tfBusy = false;
+                        showCheckFailed();
+                    });
                 }
 
                 var checkBtn = document.getElementById('va-check-answer-btn');
@@ -4803,127 +4334,107 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                  *
                  */
                 function renderFIBState() {
-                    var html = '<div class="va-fillinblank-container">';
-                    html += '<div class="va-fib-text">';
-                    var text = q.text || '';
-                    for (var i = blanks.length; i >= 1; i--) {
-                        var placeholder = '___' + i + '___';
-                        var pos = i - 1;
-                        var filled = filledBlanks[pos];
-                        var blankHtml;
-                        if (filled) {
-                            var isCorrect = !!blankResults[pos];
-                            blankHtml = '<span class="va-fib-blank va-fib-filled' +
-                                // eslint-disable-next-line no-nested-ternary
-                                (filledBlanks[pos + '_checked'] ? (isCorrect ? ' va-fib-correct' : ' va-fib-incorrect') : '') +
-                                (selectedBlankPos === pos ? ' va-fib-selected' : '') +
-                                '" data-pos="' + pos + '">' + escapeHtml(filled) + '</span>';
-                        } else {
-                            blankHtml = '<span class="va-fib-blank va-fib-empty' +
-                                (selectedBlankPos === pos ? ' va-fib-selected' : '') +
-                                '" data-pos="' + pos + '">' + (pos + 1) + '</span>';
+                    // Split the passage at its ___1___ placeholders (the first of each is a blank).
+                    var segments = [];
+                    var placed = {};
+                    (q.text || '').split(/(___\d+___)/).forEach(function(part) {
+                        var match = part.match(/^___(\d+)___$/);
+                        var pos = match ? parseInt(match[1], 10) - 1 : -1;
+                        if (pos < 0 || pos >= blanks.length || placed[pos]) {
+                            segments.push({text: part, blank: false});
+                            return;
                         }
-                        text = text.replace(placeholder, blankHtml);
-                    }
-                    html += '<p class="va-fib-passage">' + text + '</p>';
-                    html += '</div>';
-
-                    html += '<div class="va-fib-wordbank">';
-                    html += '<div class="va-fib-wordbank-label">' + sh('js_wordbank') + '</div>';
-                    html += '<div class="va-fib-words">';
-                    var usedWords = {};
-                    for (var key in filledBlanks) {
-                        if (key.indexOf('_checked') === -1 && filledBlanks[key]) {
-                            usedWords[filledBlanks[key]] = true;
-                        }
-                    }
-                    allWords.forEach(function(word) {
-                        var isUsed = usedWords[word] === true;
-                        html += '<button class="va-fib-word' + (isUsed ? ' va-fib-word-used' : '') + '" data-word="' +
-                            escapeHtml(word) + '"' + (isUsed ? ' disabled' : '') + '>' + escapeHtml(word) + '</button>';
+                        placed[pos] = true;
+                        var checked = !!filledBlanks[pos] && !!filledBlanks[pos + '_checked'];
+                        segments.push({text: '', blank: {
+                            position: pos,
+                            label: filledBlanks[pos] || pos + 1,
+                            filled: !!filledBlanks[pos],
+                            correct: checked && !!blankResults[pos],
+                            incorrect: checked && !blankResults[pos],
+                            selected: selectedBlankPos === pos
+                        }});
                     });
-                    html += '</div>';
-                    html += '</div>';
-
-                    var allFilled = true;
-                    for (var b = 0; b < blanks.length; b++) {
-                        if (!filledBlanks[b]) {
-                            allFilled = false;
-                            break;
-                        }
-                    }
-                    if (allFilled) {
-                        html += '<div class="va-fib-actions">';
-                        html += '<button class="va-btn va-btn-primary" id="va-fib-check">' + sh('js_checkanswers') + '</button>';
-                        html += '</div>';
-                    }
-
-                    html += '</div>';
-                    optionsContainer.innerHTML = html;
-
-                    var blankEls = optionsContainer.querySelectorAll('.va-fib-blank');
-                    blankEls.forEach(function(el) {
-                        el.addEventListener('click', function() {
-                            var pos = parseInt(this.getAttribute('data-pos'));
-                            if (filledBlanks[pos + '_checked']) {
-                                return;
-                            }
-                            if (filledBlanks[pos]) {
-                                delete filledBlanks[pos];
-                                selectedBlankPos = pos;
-                                renderFIBState();
-                            } else {
-                                selectedBlankPos = pos;
-                                renderFIBState();
-                            }
-                        });
+                    var usedWords = blanks.map(function(_, pos) {
+                        return filledBlanks[pos];
                     });
-
-                    var wordEls = optionsContainer.querySelectorAll('.va-fib-word:not([disabled])');
-                    wordEls.forEach(function(el) {
-                        el.addEventListener('click', function() {
-                            var word = this.getAttribute('data-word');
-                            if (selectedBlankPos !== null) {
-                                filledBlanks[selectedBlankPos] = word;
-                                selectedBlankPos = null;
-                                renderFIBState();
-                            } else {
-                                for (var b = 0; b < blanks.length; b++) {
-                                    if (!filledBlanks[b]) {
-                                        filledBlanks[b] = word;
-                                        break;
-                                    }
-                                }
-                                renderFIBState();
-                            }
-                        });
+                    var allFilled = usedWords.every(function(word) {
+                        return !!word;
                     });
+                    // With one attempt only, the check button goes once the answers are marked.
+                    var isMarked = blanks.length > 0 && !!filledBlanks['0_checked'];
 
-                    var fibCheckBtn = document.getElementById('va-fib-check');
-                    if (fibCheckBtn) {
-                        fibCheckBtn.addEventListener('click', function() {
-                            fibCheckBtn.disabled = true;
-                            var given = [];
-                            for (var gb = 0; gb < blanks.length; gb++) {
-                                given.push(filledBlanks[gb] || '');
-                            }
-                            submitAnswer(q, {blanks: given}).done(function(fb) {
-                                if (!fb.ok) {
-                                    fibCheckBtn.disabled = false;
-                                    showCheckFailed();
+                    renderInto(optionsContainer, 'question_fillinblank', {
+                        segments: segments,
+                        words: allWords.map(function(word) {
+                            return {word: word, used: usedWords.indexOf(word) !== -1};
+                        }),
+                        cancheck: allFilled && !(isMarked && config.scoringMode === 1)
+                    }, function() {
+                        var blankEls = optionsContainer.querySelectorAll('.va-fib-blank');
+                        blankEls.forEach(function(el) {
+                            el.addEventListener('click', function() {
+                                var pos = parseInt(this.getAttribute('data-pos'));
+                                if (filledBlanks[pos + '_checked']) {
                                     return;
                                 }
-                                blankResults = fb.items || [];
-                                for (var cb = 0; cb < blanks.length; cb++) {
-                                    filledBlanks[cb + '_checked'] = true;
+                                if (filledBlanks[pos]) {
+                                    delete filledBlanks[pos];
+                                    selectedBlankPos = pos;
+                                    renderFIBState();
+                                } else {
+                                    selectedBlankPos = pos;
+                                    renderFIBState();
                                 }
-                                showFillInBlankResult(fb);
-                            }).fail(function() {
-                                fibCheckBtn.disabled = false;
-                                showCheckFailed();
                             });
                         });
-                    }
+
+                        var wordEls = optionsContainer.querySelectorAll('.va-fib-word:not([disabled])');
+                        wordEls.forEach(function(el) {
+                            el.addEventListener('click', function() {
+                                var word = this.getAttribute('data-word');
+                                if (selectedBlankPos !== null) {
+                                    filledBlanks[selectedBlankPos] = word;
+                                    selectedBlankPos = null;
+                                    renderFIBState();
+                                } else {
+                                    for (var b = 0; b < blanks.length; b++) {
+                                        if (!filledBlanks[b]) {
+                                            filledBlanks[b] = word;
+                                            break;
+                                        }
+                                    }
+                                    renderFIBState();
+                                }
+                            });
+                        });
+
+                        var fibCheckBtn = document.getElementById('va-fib-check');
+                        if (fibCheckBtn) {
+                            fibCheckBtn.addEventListener('click', function() {
+                                fibCheckBtn.disabled = true;
+                                var given = [];
+                                for (var gb = 0; gb < blanks.length; gb++) {
+                                    given.push(filledBlanks[gb] || '');
+                                }
+                                submitAnswer(q, {blanks: given}).done(function(fb) {
+                                    if (!fb.ok) {
+                                        fibCheckBtn.disabled = false;
+                                        showCheckFailed();
+                                        return;
+                                    }
+                                    blankResults = fb.items || [];
+                                    for (var cb = 0; cb < blanks.length; cb++) {
+                                        filledBlanks[cb + '_checked'] = true;
+                                    }
+                                    showFillInBlankResult(fb);
+                                }).fail(function() {
+                                    fibCheckBtn.disabled = false;
+                                    showCheckFailed();
+                                });
+                            });
+                        }
+                    });
                 }
 
                 /**
@@ -4944,10 +4455,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                         // FIX-VA-SCORING-MODE: In first-attempt mode, show Next instead of resetting blanks.
                         if (config.scoringMode === 1) {
                             showInteractiveFeedback(q, false, fb);
-                            var fibCheckBtnRef = document.getElementById('va-fib-check');
-                            if (fibCheckBtnRef) {
-                                fibCheckBtnRef.style.display = 'none';
-                            }
                         } else {
                             setTimeout(function() {
                                 for (var b = 0; b < blanks.length; b++) {
@@ -5010,11 +4517,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 fb = fb || {};
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
-                    var feedbackClass = isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect';
-                    var feedbackTitle = sh(isCorrect ? 'js_welldone' : 'js_someincorrect');
-                    feedbackContainer.innerHTML = '<div class="va-feedback ' + feedbackClass + '"><strong>' + feedbackTitle +
-                        '</strong>' +
-                        (fb.explanation ? '<p>' + escapeHtml(fb.explanation) + '</p>' : '') + '</div>';
+                    renderInto(feedbackContainer, 'feedback', {
+                        correct: isCorrect,
+                        title: s(isCorrect ? 'js_welldone' : 'js_someincorrect'),
+                        explanation: fb.explanation || ''
+                    });
                     feedbackContainer.style.display = 'block';
                 }
                 if (fb.audio) {
@@ -5099,11 +4606,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
 
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
-                    var explanation = fb.explanation || '';
-                    feedbackContainer.innerHTML = '<div class="va-feedback ' +
-                        (isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect') + '">' +
-                        '<strong>' + sh(isCorrect ? 'js_correct' : 'js_incorrect') + '</strong>' +
-                        (explanation ? '<p>' + escapeHtml(explanation) + '</p>' : '') + '</div>';
+                    renderInto(feedbackContainer, 'feedback', {
+                        correct: isCorrect,
+                        title: s(isCorrect ? 'js_correct' : 'js_incorrect'),
+                        explanation: fb.explanation || ''
+                    });
                     feedbackContainer.style.display = 'block';
                 }
                 if (fb.audio) {
@@ -5204,13 +4711,13 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 if (!isCorrect) {
                     $('.va-card-option[data-index="' + chosen + '"]').addClass('va-card-incorrect');
                 }
-                var explanation = fb.explanation || '';
                 var feedbackContainer = document.getElementById('va-feedback-container');
                 if (feedbackContainer) {
-                    feedbackContainer.innerHTML = '<div class="va-feedback ' +
-                        (isCorrect ? 'va-feedback-correct' : 'va-feedback-incorrect') + '">' +
-                        '<strong>' + sh(isCorrect ? 'js_correct' : 'js_incorrect') + '</strong>' +
-                        (explanation ? '<p>' + escapeHtml(explanation) + '</p>' : '') + '</div>';
+                    renderInto(feedbackContainer, 'feedback', {
+                        correct: isCorrect,
+                        title: s(isCorrect ? 'js_correct' : 'js_incorrect'),
+                        explanation: fb.explanation || ''
+                    });
                     feedbackContainer.style.display = 'block';
                 }
                 if (fb.audio) {
@@ -5325,9 +4832,11 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
 
                     var feedbackContainer = document.getElementById('va-feedback-container');
                     if (feedbackContainer) {
-                        feedbackContainer.innerHTML = '<div class="va-feedback' +
-                            ' va-feedback-incorrect"><strong>' + sh('js_notquiteright') + '</strong><p>' + sh('js_orderwrong') +
-                            '</p></div>';
+                        renderInto(feedbackContainer, 'feedback', {
+                            correct: false,
+                            title: s('js_notquiteright'),
+                            explanation: s('js_orderwrong')
+                        });
                         feedbackContainer.style.display = 'block';
                     }
 
@@ -5353,7 +4862,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                             var fc = document.getElementById('va-feedback-container');
                             if (fc) {
                                 fc.style.display = 'none';
-                                fc.innerHTML = '';
+                                clearInto(fc);
                             }
                         }, 1500);
                     }
@@ -5534,8 +5043,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
             function showCheckFailed() {
                 var fc = document.getElementById('va-feedback-container');
                 if (fc) {
-                    fc.innerHTML = '<div class="va-feedback va-feedback-incorrect"><strong>' +
-                        sh('js_checkfailed') + '</strong></div>';
+                    renderInto(fc, 'feedback', {correct: false, title: s('js_checkfailed'), explanation: ''});
                     fc.style.display = 'block';
                 }
             }
@@ -5570,141 +5078,84 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 var tier, title, message;
                 if (isPerfect) {
                     tier = 'perfect';
-                    title = sh('js_res_perfect');
-                    message = sh('js_res_perfect_msg');
+                    title = s('js_res_perfect');
+                    message = s('js_res_perfect_msg');
                 } else if (hasPassed) {
                     tier = 'excellent';
-                    title = sh('js_res_passed');
-                    message = sh('js_res_passed_msg');
+                    title = s('js_res_passed');
+                    message = s('js_res_passed_msg');
                 } else if (percentage >= 80) {
                     tier = 'excellent';
-                    title = sh('js_res_excellent');
-                    message = sh('js_res_excellent_msg');
+                    title = s('js_res_excellent');
+                    message = s('js_res_excellent_msg');
                 } else if (percentage >= 60) {
                     tier = 'good';
-                    title = sh('js_res_good');
-                    message = sh('js_res_good_msg');
+                    title = s('js_res_good');
+                    message = s('js_res_good_msg');
                 } else {
                     tier = 'needs-work';
-                    title = sh('js_res_keep');
-                    message = sh('js_res_keep_msg');
+                    title = s('js_res_keep');
+                    message = s('js_res_keep_msg');
                 }
 
-                // Grade pill
-                var gradeMessage = '';
+                // Grade against the grade to pass.
+                var gradeResult = false;
                 if (hasPassingGrade) {
-                    var earnedDisplay = grade % 1 === 0 ? grade.toFixed(0) : grade.toFixed(1);
-                    var passDisplay = gradePass % 1 === 0 ? gradePass.toFixed(0) : gradePass.toFixed(1);
-                    if (hasPassed) {
-                        gradeMessage = '<div class="va-grade-result va-grade-passed">' +
-                            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"' +
-                                ' stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"' +
-                                ' d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' +
-                            '<span>' + sh('js_gradepassed', {earned: earnedDisplay, max: maxGrade, pass: passDisplay}) + '</span>' +
-                        '</div>';
-                    } else {
-                        gradeMessage = '<div class="va-grade-result va-grade-failed">' +
-                            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"' +
-                                ' stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"' +
-                                ' d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' +
-                            '<span>' + sh('js_gradefailed', {earned: earnedDisplay, max: maxGrade, pass: passDisplay}) + '</span>' +
-                        '</div>';
-                    }
+                    gradeResult = {
+                        passed: hasPassed,
+                        text: s(hasPassed ? 'js_gradepassed' : 'js_gradefailed', {
+                            earned: grade % 1 === 0 ? grade.toFixed(0) : grade.toFixed(1),
+                            max: maxGrade,
+                            pass: gradePass % 1 === 0 ? gradePass.toFixed(0) : gradePass.toFixed(1)
+                        })
+                    };
                 }
 
-                // Action buttons
+                // Action buttons.
                 var attemptsUsed = (config.attemptsUsed || 0) + 1;
                 var maxAttempts = config.maxAttempts || 0;
                 var canRetake = config.isTeacher || maxAttempts === 0 || attemptsUsed < maxAttempts;
-                var retakeLabel = sh(config.isTeacher ? 'js_previewagain' : 'js_retakequiz');
+                var retakeLabel = s(config.isTeacher ? 'js_previewagain' : 'js_retakequiz');
                 if (!config.isTeacher && maxAttempts > 0 && canRetake) {
-                    retakeLabel = sh('js_retakequizremaining', maxAttempts - attemptsUsed);
+                    retakeLabel = s('js_retakequizremaining', maxAttempts - attemptsUsed);
                 }
-                var courseUrl = config.courseUrl || '#';
-                var actionHtml = '';
-                if (canRetake) {
-                    actionHtml +=
-                        '<button id="va-retake-btn" class="va-btn va-btn-primary">' +
-                            '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"' +
-                                ' stroke="currentColor" width="16" height="16"><path stroke-linecap="round"' +
-                                ' stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0' +
-                                ' 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>' +
-                            retakeLabel +
-                        '</button>';
-                }
-                actionHtml +=
-                    '<a href="' + courseUrl + '" class="va-btn va-btn-secondary">' +
-                        '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"' +
-                            ' stroke="currentColor" width="16" height="16"><path stroke-linecap="round"' +
-                            ' stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>' +
-                        sh('js_backtocourse') +
-                    '</a>';
 
                 // Score ring (circumference = 2 * PI * 75 ~= 471)  -  r=75, cx=cy=90, viewBox 180x180
                 var circumference = 471;
-                var offset = circumference - (circumference * percentage / 100);
-
-                var html =
-                    '<div class="va-results-card">' +
-                        '<div class="va-results-header">' +
-                            '<span class="va-results-badge">' +
-                                '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"' +
-                                    ' stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"' +
-                                    ' d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' +
-                                sh('js_quizcomplete') +
-                            '</span>' +
-                        '</div>' +
-                        '<div class="va-results-body">' +
-                            '<div class="va-score-ring">' +
-                                '<svg viewBox="0 0 180 180">' +
-                                    '<defs>' +
-                                        '<linearGradient id="vaScoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">' +
-                                            '<stop offset="0%" style="stop-color:#667eea" />' +
-                                            '<stop offset="100%" style="stop-color:#764ba2" />' +
-                                        '</linearGradient>' +
-                                    '</defs>' +
-                                    '<circle class="va-score-ring-bg" cx="90" cy="90" r="75" />' +
-                                    // eslint-disable-next-line max-len, no-nested-ternary
-                                    '<circle class="va-score-ring-fill ' + (tier === 'needs-work' ? 'needs-work' : (tier === 'perfect' || tier === 'excellent' ? 'excellent' : '')) + '" cx="90" cy="90" r="75" data-target-offset="' + offset + '" />' +
-                                '</svg>' +
-                                '<div class="va-score-center">' +
-                                    '<div class="va-score-percent ' +
-                                        // eslint-disable-next-line no-nested-ternary
-                                        (tier === 'needs-work' ? 'needs-work' : (tier === 'perfect' || tier === 'excellent'
-                                            ? 'excellent' : '')) + '" data-target-percent="' + percentage + '">0%</div>' +
-                                    '<div class="va-score-label">' + score + ' / ' + totalQuestions + '</div>' +
-                                '</div>' +
-                            '</div>' +
-                            '<h3 class="va-results-title">' + title + '</h3>' +
-                            '<p class="va-results-message">' + message + '</p>' +
-                            '<div class="va-results-stats">' +
-                                '<div class="va-results-stat">' +
-                                    '<div class="va-results-stat-value correct">' + score + '</div>' +
-                                    '<div class="va-results-stat-label">' + sh('js_stat_correct') + '</div>' +
-                                '</div>' +
-                                '<div class="va-results-stat">' +
-                                    '<div class="va-results-stat-value incorrect">' + incorrect + '</div>' +
-                                    '<div class="va-results-stat-label">' + sh('js_stat_incorrect') + '</div>' +
-                                '</div>' +
-                                '<div class="va-results-stat">' +
-                                    '<div class="va-results-stat-value">' + totalQuestions + '</div>' +
-                                    '<div class="va-results-stat-label">' + sh('js_stat_questions') + '</div>' +
-                                '</div>' +
-                            '</div>' +
-                            gradeMessage +
-                            '<div class="va-results-actions">' +
-                                actionHtml +
-                            '</div>' +
-                        '</div>' +
-                    '</div>';
+                var ringClasses = {'needs-work': 'needs-work', good: '', excellent: 'excellent', perfect: 'excellent'};
 
                 var resultsSection = document.getElementById('va-results-section');
                 if (resultsSection) {
-                    resultsSection.innerHTML = html;
+                    renderInto(resultsSection, 'results', {
+                        ringclass: ringClasses[tier],
+                        offset: circumference - (circumference * percentage / 100),
+                        percent: percentage,
+                        score: score,
+                        incorrect: incorrect,
+                        total: totalQuestions,
+                        title: title,
+                        message: message,
+                        grade: gradeResult,
+                        retakelabel: canRetake ? retakeLabel : '',
+                        courseurl: config.courseUrl || '#'
+                    }, animateResults);
                     resultsSection.style.display = 'block';
                 }
 
-                // Animate the score ring and percentage counter
+                if (isPerfect) {
+                    playLevelCompleteSound();
+                    createConfetti();
+                } else if (hasPassed) {
+                    playLevelCompleteSound();
+                } else {
+                    playTryAgainSound();
+                }
+            }
+
+            /**
+             * Animate the score ring and the percentage counter.
+             */
+            function animateResults() {
                 setTimeout(function() {
                     var ringFill = document.querySelector('#va-results-section .va-score-ring-fill');
                     var percentEl = document.querySelector('#va-results-section .va-score-percent');
@@ -5737,15 +5188,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                         requestAnimationFrame(animateCount);
                     }
                 }, 50);
-
-                if (isPerfect) {
-                    playLevelCompleteSound();
-                    createConfetti();
-                } else if (hasPassed) {
-                    playLevelCompleteSound();
-                } else {
-                    playTryAgainSound();
-                }
             }
 
             /**
@@ -5785,7 +5227,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 document.querySelectorAll('.va-attempts-badge').forEach(function(el) {
                     var svg = el.querySelector('svg');
                     var svgClone = svg ? svg.cloneNode(true) : null;
-                    el.innerHTML = '';
+                    el.replaceChildren();
                     if (svgClone) {
                         el.appendChild(svgClone);
                     }
@@ -5961,15 +5403,13 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 if (!container) {
                     return;
                 }
-                container.innerHTML = vaSelectedJobRoles.map(function(role, idx) {
-                    return '<div class="va-role-chip">' +
-                        '<span>' + $('<span>').text(role).html() + '</span>' +
-                        '<button type="button" class="va-chip-remove" data-idx="' + idx + '">\u00d7</button>' +
-                        '</div>';
-                }).join('');
-                $(container).find('.va-chip-remove').on('click', function() {
-                    vaSelectedJobRoles.splice(parseInt($(this).data('idx'), 10), 1);
-                    renderVaJobRoleChips();
+                renderInto(container, 'job_role_chips', {roles: vaSelectedJobRoles.map(function(role, idx) {
+                    return {index: idx, name: role};
+                })}, function() {
+                    $(container).find('.va-chip-remove').on('click', function() {
+                        vaSelectedJobRoles.splice(parseInt($(this).data('idx'), 10), 1);
+                        renderVaJobRoleChips();
+                    });
                 });
                 var input = document.getElementById('va-job-role-input');
                 if (input) {
@@ -6099,10 +5539,15 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                 return false;
             });
 
+            Prefetch.prefetchTemplates(QUESTION_TEMPLATES.map(function(name) {
+                return 'mod_aivideoactivity/' + name;
+            }));
+
             bindQuizPlayerEvents();
 
             if (config.isTeacher) {
                 bindTeacherEvents();
+                Prefetch.prefetchTemplates(['mod_aivideoactivity/edit_questions', 'mod_aivideoactivity/youtube_preview']);
                 fetchCredits();
                 fetchIndustries();
 
@@ -6189,17 +5634,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification'], function($, Aja
                                     vaDetailKey += config.mediaType === 'audio' ? '_audio' : '_video';
                                 }
                                 var vaDetailStr = s(vaDetailKey, quizData.length);
-                                var vaClockSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"' +
-                                    ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
-                                    ' stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16' +
-                                    ' 14"/></svg>';
-                                vaTeacherEta.innerHTML = '<div class="va-eta-banner">' +
-                                    '<div class="va-eta-icon-wrap">' + vaClockSvg + '</div>' +
-                                    '<div class="va-eta-body">' +
-                                    '<span class="va-eta-label">' + sh('js_eta_label') + '</span>' +
-                                    '<span class="va-eta-time">' + esc(vaTimeStr) + '</span>' +
-                                    '<span class="va-eta-detail">' + esc(vaDetailStr) + '</span>' +
-                                    '</div></div>';
+                                renderInto(vaTeacherEta, 'eta_banner', {time: vaTimeStr, detail: vaDetailStr});
                             }
                             fetchCredits();
                         }
